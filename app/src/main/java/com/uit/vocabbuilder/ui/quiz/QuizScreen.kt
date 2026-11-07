@@ -1,0 +1,85 @@
+package com.uit.vocabbuilder.ui.quiz
+
+import com.uit.vocabbuilder.ui.saved.SavedViewModel
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.uit.vocabbuilder.data.local.entity.SavedWord
+
+private data class Question(val word: SavedWord, val options: List<String>)
+
+private fun buildQuiz(words: List<SavedWord>): List<Question> =
+    words.shuffled().map { w ->
+        val distractors = words.filter { it.id != w.id }.map { it.definition }.shuffled().take(3)
+        Question(w, (distractors + w.definition).shuffled())
+    }
+
+@Composable
+fun QuizScreen(vm: SavedViewModel) {
+    val words by vm.words.collectAsState()
+    if (words.size < 2) {
+        Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Cần lưu ít nhất 2 từ để làm trắc nghiệm.") }
+        return
+    }
+
+    var round by remember { mutableIntStateOf(0) } // tăng để tạo bài mới
+    val questions = remember(words.size, round) { buildQuiz(words) }
+    var index by remember(round) { mutableIntStateOf(0) }
+    var score by remember(round) { mutableIntStateOf(0) }
+    var picked by remember(round, index) { mutableStateOf<String?>(null) }
+
+    if (index >= questions.size) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Kết quả: $score / ${questions.size}", style = MaterialTheme.typography.headlineMedium)
+            Button(onClick = { round++ }) { Text("Làm lại") }
+        }
+        return
+    }
+
+    val q = questions[index]
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Câu ${index + 1}/${questions.size}")
+        Text("Nghĩa của \"${q.word.word}\" là gì?", style = MaterialTheme.typography.titleLarge)
+        val answered = picked != null
+        q.options.forEach { opt ->
+            val colors = when {
+                answered && opt == q.word.definition ->
+                    ButtonDefaults.outlinedButtonColors(disabledContentColor = MaterialTheme.colorScheme.primary)
+                answered && opt == picked ->
+                    ButtonDefaults.outlinedButtonColors(disabledContentColor = MaterialTheme.colorScheme.error)
+                else -> ButtonDefaults.outlinedButtonColors()
+            }
+            OutlinedButton(
+                onClick = {
+                    picked = opt
+                    if (opt == q.word.definition) score++
+                },
+                enabled = !answered,
+                colors = colors,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(opt, maxLines = 3) }
+        }
+        if (answered) {
+            Button(onClick = { index++ }) {
+                Text(if (index == questions.lastIndex) "Xem kết quả" else "Câu tiếp")
+            }
+        }
+    }
+}
