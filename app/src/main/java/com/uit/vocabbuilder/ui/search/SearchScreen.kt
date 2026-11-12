@@ -20,23 +20,44 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.uit.vocabbuilder.data.remote.dto.DefinitionDto
 import com.uit.vocabbuilder.data.remote.dto.DictionaryEntryDto
+import com.uit.vocabbuilder.data.remote.dto.MeaningDto
 import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun SearchScreen(vm: SearchViewModel, tts: TtsManager) {
     val state by vm.state.collectAsState()
+    SearchScreenContent(
+        state = state,
+        onQueryChange = vm::onQueryChange,
+        onSearch = vm::search,
+        onSave = vm::save,
+        onSpeak = { tts.speak(it) }
+    )
+}
+
+@Composable
+fun SearchScreenContent(
+    state: SearchUiState,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onSave: () -> Unit,
+    onSpeak: (String) -> Unit
+) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         OutlinedTextField(
             value = state.query,
-            onValueChange = vm::onQueryChange,
+            onValueChange = onQueryChange,
             label = { Text("Nhập từ tiếng Anh") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        Button(onClick = vm::search, enabled = !state.loading) { Text("Tra từ") }
+        Button(onClick = onSearch, enabled = !state.loading) { Text("Tra từ") }
         Spacer(Modifier.height(16.dp))
 
         val entry = state.entry
@@ -44,19 +65,19 @@ fun SearchScreen(vm: SearchViewModel, tts: TtsManager) {
         when {
             state.loading -> CircularProgressIndicator()
             error != null -> Text(error, color = MaterialTheme.colorScheme.error)
-            entry != null -> EntryDetail(entry, state.saved, vm::save, tts)
+            entry != null -> EntryDetail(entry, state.saved, onSave, onSpeak)
         }
     }
 }
 
 @Composable
-private fun EntryDetail(entry: DictionaryEntryDto, saved: Boolean, onSave: () -> Unit, tts: TtsManager) {
+private fun EntryDetail(entry: DictionaryEntryDto, saved: Boolean, onSave: () -> Unit, onSpeak: (String) -> Unit) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(entry.word, style = MaterialTheme.typography.headlineMedium)
             entry.phonetic?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { tts.speak(entry.word) }) { Text("Phát âm") }
+                OutlinedButton(onClick = { onSpeak(entry.word) }) { Text("Phát âm") }
                 Button(onClick = onSave, enabled = !saved) { Text(if (saved) "Đã lưu" else "Lưu từ") }
             }
         }
@@ -69,3 +90,38 @@ private fun EntryDetail(entry: DictionaryEntryDto, saved: Boolean, onSave: () ->
         }
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun SearchScreenPreview() {
+    VocabBuilderTheme {
+        SearchScreenContent(
+            state = SearchUiState(
+                query = "hello",
+                loading = false,
+                entry = DictionaryEntryDto(
+                    word = "hello",
+                    phonetic = "/həˈləʊ/",
+                    phonetics = null,
+                    meanings = listOf(
+                        MeaningDto(
+                            partOfSpeech = "exclamation",
+                            definitions = listOf(
+                                DefinitionDto(
+                                    definition = "used as a greeting or to begin a phone conversation.",
+                                    example = "hello there, Katie!"
+                                )
+                            )
+                        )
+                    )
+                ),
+                saved = false
+            ),
+            onQueryChange = {},
+            onSearch = {},
+            onSave = {},
+            onSpeak = {}
+        )
+    }
+}
+

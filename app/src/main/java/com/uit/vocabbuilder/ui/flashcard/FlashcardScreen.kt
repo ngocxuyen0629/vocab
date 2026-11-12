@@ -24,12 +24,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun FlashcardScreen(vm: SavedViewModel, tts: TtsManager) {
     val words by vm.words.collectAsState()
+    FlashcardScreenContent(
+        words = words,
+        onSpeak = { tts.speak(it) }
+    )
+}
+
+@Composable
+fun FlashcardScreenContent(
+    words: List<SavedWord>,
+    onSpeak: (String) -> Unit
+) {
     var index by remember { mutableIntStateOf(0) }
     var flipped by remember { mutableStateOf(false) }
 
@@ -61,10 +75,25 @@ fun FlashcardScreen(vm: SavedViewModel, tts: TtsManager) {
                 }
             }
         }
-        OutlinedButton(onClick = { tts.speak(word.word) }) { Text("Phát âm") }
+        OutlinedButton(onClick = { onSpeak(word.word) }) { Text("Phát âm") }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(onClick = { index = i - 1; flipped = false }, enabled = i > 0) { Text("Trước") }
             Button(onClick = { index = i + 1; flipped = false }, enabled = i < words.lastIndex) { Text("Sau") }
         }
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun FlashcardScreenPreview() {
+    VocabBuilderTheme {
+        FlashcardScreenContent(
+            words = listOf(
+                SavedWord(id = 1, word = "hello", phonetic = "/həˈləʊ/", definition = "Xin chào", example = "Hello world!"),
+                SavedWord(id = 2, word = "world", phonetic = "/wɜːld/", definition = "Thế giới", example = "Beautiful world.")
+            ),
+            onSpeak = {}
+        )
+    }
+}
+

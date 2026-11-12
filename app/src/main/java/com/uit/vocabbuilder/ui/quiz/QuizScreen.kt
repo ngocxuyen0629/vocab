@@ -20,8 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.uit.vocabbuilder.data.local.entity.SavedWord
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 private data class Question(val word: SavedWord, val options: List<String>)
 
@@ -34,12 +36,17 @@ private fun buildQuiz(words: List<SavedWord>): List<Question> =
 @Composable
 fun QuizScreen(vm: SavedViewModel) {
     val words by vm.words.collectAsState()
+    QuizScreenContent(words = words)
+}
+
+@Composable
+fun QuizScreenContent(words: List<SavedWord>) {
     if (words.size < 2) {
         Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Cần lưu ít nhất 2 từ để làm trắc nghiệm.") }
         return
     }
 
-    var round by remember { mutableIntStateOf(0) } // tăng để tạo bài mới
+    var round by remember { mutableIntStateOf(0) }
     val questions = remember(words.size, round) { buildQuiz(words) }
     var index by remember(round) { mutableIntStateOf(0) }
     var score by remember(round) { mutableIntStateOf(0) }
@@ -83,3 +90,18 @@ fun QuizScreen(vm: SavedViewModel) {
         }
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun QuizScreenPreview() {
+    VocabBuilderTheme {
+        QuizScreenContent(
+            words = listOf(
+                SavedWord(id = 1, word = "hello", phonetic = "/həˈləʊ/", definition = "Xin chào"),
+                SavedWord(id = 2, word = "world", phonetic = "/wɜːld/", definition = "Thế giới"),
+                SavedWord(id = 3, word = "book", phonetic = "/bʊk/", definition = "Quyển sách")
+            )
+        )
+    }
+}
+

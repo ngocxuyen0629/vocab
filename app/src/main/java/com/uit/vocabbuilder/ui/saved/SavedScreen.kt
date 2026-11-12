@@ -17,12 +17,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
     val words by vm.words.collectAsState()
+    SavedScreenContent(
+        words = words,
+        onSpeak = { tts.speak(it) },
+        onDelete = { vm.delete(it) }
+    )
+}
+
+@Composable
+fun SavedScreenContent(
+    words: List<SavedWord>,
+    onSpeak: (String) -> Unit,
+    onDelete: (SavedWord) -> Unit
+) {
     if (words.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Chưa có từ nào được lưu.") }
         return
@@ -34,11 +50,27 @@ fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
                     Text(w.word, style = MaterialTheme.typography.titleLarge)
                     Text(w.definition)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { tts.speak(w.word) }) { Text("Phát âm") }
-                        TextButton(onClick = { vm.delete(w) }) { Text("Xóa") }
+                        TextButton(onClick = { onSpeak(w.word) }) { Text("Phát âm") }
+                        TextButton(onClick = { onDelete(w) }) { Text("Xóa") }
                     }
                 }
             }
         }
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun SavedScreenPreview() {
+    VocabBuilderTheme {
+        SavedScreenContent(
+            words = listOf(
+                SavedWord(id = 1, word = "hello", phonetic = "/həˈləʊ/", definition = "Xin chào"),
+                SavedWord(id = 2, word = "world", phonetic = "/wɜːld/", definition = "Thế giới")
+            ),
+            onSpeak = {},
+            onDelete = {}
+        )
+    }
+}
+
