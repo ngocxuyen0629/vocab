@@ -64,6 +64,12 @@ erDiagram
 - **Thời gian** (`createdAt`, `searchedAt`, `finishedAt`) lấy từ `Clock` được tiêm vào repository.
 - **Lỗi DB** được bắt trong repository, ghi log và đổi thành kết quả (`SaveResult.Failed`, `false`, danh sách rỗng),
   không ném ra ViewModel.
+- **Lỗi trong Flow** (`savedWords`, `favoriteWords`, `isSaved`, `recent`, `sessions`, `sessionDetail`) được bắt bằng
+  `catch`: Flow phát một giá trị rỗng (`emptyList()`, `false` hoặc `null`) rồi **kết thúc**. Màn hình không nhận
+  cập nhật nữa cho tới khi collect lại (ví dụ rời màn rồi quay lại). App không crash, nhưng nếu cần tự phục hồi
+  thì phải thêm `retryWhen` theo quy trình đổi hợp đồng.
+- **Migration v1 → v2** gộp các từ trùng khác hoa thường (giữ dòng lưu sớm nhất) rồi đổi `word` về
+  `lower(trim(word))`. `lower()` của SQLite chỉ đổi chữ ASCII, đủ cho từ tiếng Anh.
 
 ## Đổi schema
 

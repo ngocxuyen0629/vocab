@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 /**
  * Lỗi DB khi ghi/xóa lịch sử chỉ được ghi log, không ném ra ngoài,
  * để việc phụ này không làm hỏng màn tra từ.
+ * Lỗi trong Flow [recent] làm Flow phát danh sách rỗng rồi kết thúc (xem docs/database-schema.md).
  */
 class SearchHistoryRepositoryImpl(
     private val dao: SearchHistoryDao,

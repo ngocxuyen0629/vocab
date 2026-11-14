@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
+/**
+ * Lỗi DB trong các Flow được bắt bằng `catch`: Flow phát giá trị rỗng/false rồi **kết thúc**,
+ * không nhận cập nhật nữa cho tới khi màn hình collect lại (xem docs/database-schema.md).
+ */
 class SavedWordRepositoryImpl(
     private val dao: WordDao,
     private val clock: Clock = Clock.SYSTEM,
