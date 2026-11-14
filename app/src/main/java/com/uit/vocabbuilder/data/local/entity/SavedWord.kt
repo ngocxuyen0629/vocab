@@ -1,9 +1,11 @@
 package com.uit.vocabbuilder.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/** Từ đã lưu. [word] đã chuẩn hóa (trim + lowercase) và là khóa duy nhất. */
 @Entity(tableName = "saved_words", indices = [Index(value = ["word"], unique = true)])
 data class SavedWord(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -13,5 +15,6 @@ data class SavedWord(
     val definition: String,
     val example: String? = null,
     val audioUrl: String? = null,
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
