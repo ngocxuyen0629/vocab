@@ -5,16 +5,22 @@
 
 ## 1. Phạm vi tính năng
 
-| Nhóm | Tính năng | Sprint 1 | Ghi chú |
-|------|-----------|:--------:|---------|
-| Tra từ | Tra từ qua Free Dictionary API (phiên âm, nghĩa, ví dụ) | ✅ | Đã có |
-| Tra từ | Phát âm bằng `TextToSpeech` | ✅ | Đã có |
-| Từ đã lưu | Lưu / xóa từ, xem danh sách (Room) | ✅ | Đã có |
-| Từ đã lưu | Đánh dấu yêu thích | ⏭ | Cần đổi schema; thêm vào hợp đồng khi làm (mục 4.4) |
-| Tra từ | Lịch sử tra từ | ⏭ | Cần đổi schema |
-| Ôn tập | Thẻ lật (flashcard) | ✅ | Đã có |
-| Ôn tập | Trắc nghiệm từ danh sách đã lưu | ✅ | Đã có |
-| Ôn tập | Lưu lịch sử làm quiz, thống kê | ⏭ | Cần đổi schema |
+Hai việc khác nhau, theo issue #4 (S1), #12 (S3), #15 (S4):
+
+- **Thiết kế** (schema, Entity, DAO, interface Repository): làm **một lần ở Sprint 1 cho cả 4 phần**
+  (từ đã lưu, yêu thích, lịch sử tra, phiên quiz), để các module bám vào cùng một hợp đồng.
+- **Triển khai tính năng** (UI, logic, truy vấn): làm dần theo sprint.
+
+| Tính năng | Thiết kế hợp đồng/schema | Triển khai |
+|-----------|:------------------------:|------------|
+| Tra từ qua Free Dictionary API | S1 | Đã có (S2: #6, #7) |
+| Phát âm bằng `TextToSpeech` | S1 (`Speaker`) | Đã có (S2: #7) |
+| Lưu / xóa từ, xem danh sách (Room) | S1 | Đã có (S2: #8, S3: #11) |
+| Đánh dấu yêu thích | S1 | S3 (#12) |
+| Lịch sử tra từ | S1 | S3 (#12) |
+| Thẻ lật (flashcard) | S1 (dùng `SavedWordRepository`) | Đã có (S4: #16) |
+| Trắc nghiệm từ danh sách đã lưu | S1 (dùng `SavedWordRepository`) | Đã có (S4: #17) |
+| Lưu phiên quiz, kết quả, thống kê | S1 | S4 (#15, #18) |
 
 **Ngoài phạm vi (không làm trong đồ án):** đăng nhập/tài khoản, đồng bộ đám mây,
 dịch nghĩa sang tiếng Việt qua API, chế độ offline cho việc tra từ mới.
@@ -85,6 +91,7 @@ Cả hai dùng chung khóa là `text` đã chuẩn hóa (xem 4.2). Không có `i
 data class Word(                             // từ đã lưu: đúng MỘT nghĩa
     val text: String, val phonetic: String?, val partOfSpeech: String?,
     val definition: String, val example: String?,
+    val isFavorite: Boolean,
 )
 
 data class WordDetail(                       // kết quả tra từ: nhiều nghĩa
@@ -110,11 +117,32 @@ sealed interface SaveResult {
     data object AlreadyExists : SaveResult
     data object Failed : SaveResult
 }
+
+data class SearchRecord(val text: String, val searchedAt: Long)   // lịch sử tra: mỗi từ một dòng
+
+data class QuizAnswerInput(                  // UI gửi lên khi làm xong; chưa có id/giờ
+    val text: String, val chosenAnswer: String, val correctAnswer: String, val isCorrect: Boolean,
+)
+data class QuizAnswer(                       // câu trả lời đã lưu; giữ text + đáp án đúng để xem lại
+    val text: String, val chosenAnswer: String, val correctAnswer: String, val isCorrect: Boolean,
+)
+data class QuizSession(
+    val id: Long, val startedAt: Long, val finishedAt: Long,
+    val totalQuestions: Int, val correctCount: Int,
+)
+data class QuizSessionDetail(val session: QuizSession, val answers: List<QuizAnswer>)
+
+sealed interface SaveQuizResult {
+    data class Saved(val sessionId: Long) : SaveQuizResult
+    data object Failed : SaveQuizResult
+}
 ```
 
 Ghi chú:
 
-- **Yêu thích** chưa có trong `Word`; thêm field `isFavorite` khi làm tính năng đó, theo quy trình 4.4.
+- **Yêu thích** nằm trong `Word` ngay từ S1 (thiết kế cả 4 phần theo #4); UI và logic bật/tắt làm ở S3 (#12).
+- **Phiên quiz** chỉ được lưu khi làm xong (không có phiên "đang làm" trong DB), nên `QuizSession` luôn có `finishedAt`.
+  `QuizSession.id` là khóa kỹ thuật duy nhất đi qua `domain`, vì một phiên không có khóa tự nhiên.
 - **Audio:** phát âm dùng `TextToSpeech`, nên hợp đồng không có `audioUrl`. Cột `audioUrl` ở Room có thể giữ để dành, nhưng không đi qua `domain`.
 
 ### 4.2 Interface Repository (`domain/repository`)
@@ -131,8 +159,35 @@ interface SavedWordRepository {                          // TV2
     fun isSaved(text: String): Flow<Boolean>
     suspend fun save(detail: WordDetail): SaveResult
     suspend fun delete(text: String): Boolean            // true nếu đã xóa
+
+    val favoriteWords: Flow<List<Word>>                  // S3 (#12)
+    suspend fun setFavorite(text: String, favorite: Boolean): Boolean   // false nếu từ chưa được lưu
+}
+
+interface SearchHistoryRepository {                      // TV2
+    fun recent(limit: Int = 50): Flow<List<SearchRecord>>
+    suspend fun record(text: String)                     // tra lại thì đưa lên đầu
+    suspend fun delete(text: String)
+    suspend fun clear()
+}
+
+interface QuizRepository {                               // TV2 (TV3 dùng)
+    suspend fun saveSession(startedAt: Long, answers: List<QuizAnswerInput>): SaveQuizResult
+    val sessions: Flow<List<QuizSession>>
+    fun sessionDetail(sessionId: Long): Flow<QuizSessionDetail?>
+    suspend fun clearHistory()
 }
 ```
+
+**Ghi lịch sử tra:** `DictionaryRepository.lookup` **chỉ tra từ**, không có tác dụng phụ. Khi `lookup` trả `Found`,
+ViewModel gọi `SearchHistoryRepository.record(...)` riêng; lỗi ghi lịch sử không được làm hỏng kết quả tra.
+
+**Lưu phiên quiz một lần:** `saveSession` ghi phiên và câu trả lời trong **một transaction** khi người dùng làm xong
+(UI giữ câu trả lời trong bộ nhớ), nên không có phiên dở dang bị bỏ lại trong DB và không có chuyện "chốt" hai lần.
+Số câu đúng và tổng số câu do repository tính từ `answers`.
+
+**Thống kê** (#15, #18) tính từ `sessions` và `savedWords` nên chưa cần interface riêng; nếu truy vấn
+tổng hợp cần tối ưu thì thêm sau theo quy trình 4.4.
 
 **Khóa duy nhất của từ đã lưu là `text`**, chuẩn hóa bằng `trim().lowercase()` **một chỗ duy nhất**:
 bên trong implementation của repository (không phải UI hay ViewModel). Nhờ vậy "Apple" và "apple"
@@ -146,15 +201,12 @@ trả `SaveResult.Failed`. Cho người dùng tự chọn nghĩa là mở rộng
 lọt ra ViewModel. `SaveResult` phân biệt rõ "đã tồn tại" với "lỗi". Với `Flow` của Room, lỗi được bắt
 bằng `catch` trong repository (ghi log, không làm crash luồng).
 
-Các interface cho yêu thích, lịch sử tra, quiz sẽ thêm khi sprint tương ứng bắt đầu
-(`SearchHistoryRepository`, `QuizRepository`), theo đúng quy tắc trên.
-
 ### 4.3 Ai sở hữu gì
 
 | Module | Sở hữu | Không được làm |
 |--------|--------|----------------|
 | TV1 UI | `ui/*`, `tts/` | Import `data.*` (trừ ngoại lệ `VocabApp`) |
-| TV2 Database | `data/local/*`, `SavedWordRepository` impl, `data/local/mapper` | Trả Entity ra ngoài `data` |
+| TV2 Database | `data/local/*`, impl của `SavedWordRepository`, `SearchHistoryRepository`, `QuizRepository`, `data/local/mapper` | Trả Entity ra ngoài `data` |
 | TV3 API | `data/remote/*`, `DictionaryRepository` impl, `data/remote/mapper` | Trả DTO ra ngoài `data` |
 | Chung | `domain/*` | Sửa mà không qua quy trình 4.4, **kể cả TV1** khi cần thêm field cho model |
 
@@ -170,7 +222,9 @@ Sửa file trong `domain/` là đổi hợp đồng giữa các module, nên:
 
 ## 5. Quyết định cần nhóm chốt
 
-- [ ] Phạm vi ở mục 1 (đặc biệt cột "Sprint 1" và phần ngoài phạm vi)
+- [ ] Phạm vi ở mục 1: thiết kế hợp đồng cho cả 4 phần ở S1 (theo #4), triển khai theo S3/S4; và phần ngoài phạm vi
+- [ ] Phiên quiz chỉ lưu khi làm xong qua `saveSession` (mục 4.2), thay vì `startQuiz`/`finishQuiz` hai bước
+- [ ] `lookup` không ghi lịch sử; ViewModel gọi `record` riêng (mục 4.2)
 - [ ] Thêm package `domain` (mục 3), hay giữ interface trong `data/repository`
 - [ ] Kiểu kết quả lỗi: sealed tự định nghĩa (`LookupResult`, `SaveResult`, đề xuất) hay `kotlin.Result` kèm exception
 - [ ] Khóa duy nhất của từ đã lưu là `text` chuẩn hóa `trim().lowercase()` (mục 4.2)
