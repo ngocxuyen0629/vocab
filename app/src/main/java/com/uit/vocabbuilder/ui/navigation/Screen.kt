@@ -1,5 +1,6 @@
 package com.uit.vocabbuilder.ui.navigation
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -8,6 +9,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.uit.vocabbuilder.R
+import com.uit.vocabbuilder.ui.common.AppIcons
 
 /** Route của các đích điều hướng, gom một chỗ để tránh gõ nhầm string literal. */
 object Routes {
@@ -16,6 +18,12 @@ object Routes {
     const val FLASHCARD = "flashcard"
     const val QUIZ = "quiz"
     const val STATISTICS = "statistics"
+
+    const val WORD_ARG = "text"
+    const val WORD_DETAIL = "word/{$WORD_ARG}"
+
+    /** Route mở màn Chi tiết của [text]; encode để từ có dấu cách / ký tự đặc biệt không vỡ route. */
+    fun wordDetail(text: String) = "word/${Uri.encode(text)}"
 }
 
 /** Các tab trên bottom navigation, theo đúng thứ tự hiển thị. */

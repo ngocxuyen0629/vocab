@@ -12,22 +12,30 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.data.repository.WordRepository
+import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.tts.TtsManager
 import com.uit.vocabbuilder.ui.common.factory
+import com.uit.vocabbuilder.ui.detail.WordDetailScreen
+import com.uit.vocabbuilder.ui.detail.WordDetailViewModel
 import com.uit.vocabbuilder.ui.flashcard.FlashcardScreen
 import com.uit.vocabbuilder.ui.quiz.QuizScreen
 import com.uit.vocabbuilder.ui.saved.SavedScreen
 import com.uit.vocabbuilder.ui.saved.SavedViewModel
 import com.uit.vocabbuilder.ui.search.SearchScreen
-import com.uit.vocabbuilder.ui.search.SearchViewModel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun AppNavigation(
     navController: NavHostController,
+    dictionaryRepository: DictionaryRepository,
+    savedWordRepository: SavedWordRepository,
+    // Màn Đã lưu / Thẻ lật / Trắc nghiệm còn dùng repository cũ, chuyển sang domain ở Sprint 3-4.
     repository: WordRepository,
     tts: TtsManager,
     modifier: Modifier = Modifier
@@ -38,7 +46,20 @@ fun AppNavigation(
         modifier = modifier
     ) {
         composable(Screen.Search.route) {
-            SearchScreen(viewModel(factory = factory { SearchViewModel(repository) }), tts)
+            SearchScreen(onOpenWord = { navController.navigate(Routes.wordDetail(it)) })
+        }
+        composable(
+            route = Routes.WORD_DETAIL,
+            arguments = listOf(navArgument(Routes.WORD_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            val text = entry.arguments?.getString(Routes.WORD_ARG).orEmpty()
+            WordDetailScreen(
+                vm = viewModel(factory = factory {
+                    WordDetailViewModel(text, dictionaryRepository, savedWordRepository)
+                }),
+                speaker = tts,
+                onBack = { navController.popBackStack() },
+            )
         }
         composable(Screen.Saved.route) {
             SavedScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
