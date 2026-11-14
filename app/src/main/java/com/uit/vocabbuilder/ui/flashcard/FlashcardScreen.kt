@@ -85,7 +85,7 @@ fun FlashcardScreenContent(
 
 @Preview(showBackground = true)
 @Composable
-fun FlashcardScreenPreview() {
+private fun FlashcardScreenPreview() {
     VocabBuilderTheme {
         FlashcardScreenContent(
             words = listOf(
@@ -96,4 +96,3 @@ fun FlashcardScreenPreview() {
         )
     }
 }
-

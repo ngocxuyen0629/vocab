@@ -46,7 +46,7 @@ fun QuizScreenContent(words: List<SavedWord>) {
         return
     }
 
-    var round by remember { mutableIntStateOf(0) }
+    var round by remember { mutableIntStateOf(0) } // tăng để tạo bài mới
     val questions = remember(words.size, round) { buildQuiz(words) }
     var index by remember(round) { mutableIntStateOf(0) }
     var score by remember(round) { mutableIntStateOf(0) }
@@ -93,7 +93,7 @@ fun QuizScreenContent(words: List<SavedWord>) {
 
 @Preview(showBackground = true)
 @Composable
-fun QuizScreenPreview() {
+private fun QuizScreenPreview() {
     VocabBuilderTheme {
         QuizScreenContent(
             words = listOf(
@@ -104,4 +104,3 @@ fun QuizScreenPreview() {
         )
     }
 }
-

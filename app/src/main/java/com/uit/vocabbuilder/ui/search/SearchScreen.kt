@@ -93,7 +93,7 @@ private fun EntryDetail(entry: DictionaryEntryDto, saved: Boolean, onSave: () ->
 
 @Preview(showBackground = true)
 @Composable
-fun SearchScreenPreview() {
+private fun SearchScreenPreview() {
     VocabBuilderTheme {
         SearchScreenContent(
             state = SearchUiState(
@@ -124,4 +124,3 @@ fun SearchScreenPreview() {
         )
     }
 }
-

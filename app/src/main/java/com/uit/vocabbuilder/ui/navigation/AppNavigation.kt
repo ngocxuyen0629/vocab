@@ -7,49 +7,63 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import com.uit.vocabbuilder.R
+import com.uit.vocabbuilder.data.repository.WordRepository
+import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.ui.common.factory
+import com.uit.vocabbuilder.ui.flashcard.FlashcardScreen
+import com.uit.vocabbuilder.ui.quiz.QuizScreen
+import com.uit.vocabbuilder.ui.saved.SavedScreen
+import com.uit.vocabbuilder.ui.saved.SavedViewModel
+import com.uit.vocabbuilder.ui.search.SearchScreen
+import com.uit.vocabbuilder.ui.search.SearchViewModel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun AppNavigation(
     navController: NavHostController,
+    repository: WordRepository,
+    tts: TtsManager,
     modifier: Modifier = Modifier
 ) {
     NavHost(
         navController = navController,
-        startDestination = Screen.Home.route,
+        startDestination = Screen.Search.route,
         modifier = modifier
     ) {
-        composable(Screen.Home.route) {
-            PlaceholderScreen(title = "Màn hình Trang chủ (Home)")
+        composable(Screen.Search.route) {
+            SearchScreen(viewModel(factory = factory { SearchViewModel(repository) }), tts)
         }
-        composable(Screen.Vocabulary.route) {
-            PlaceholderScreen(title = "Màn hình Từ vựng (Vocabulary)")
+        composable(Screen.Saved.route) {
+            SavedScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
         }
         composable(Screen.Flashcard.route) {
-            PlaceholderScreen(title = "Màn hình Flashcard")
+            FlashcardScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
         }
         composable(Screen.Quiz.route) {
-            PlaceholderScreen(title = "Màn hình Trắc nghiệm (Quiz)")
+            QuizScreen(viewModel(factory = factory { SavedViewModel(repository) }))
         }
         composable(Screen.Statistics.route) {
-            PlaceholderScreen(title = "Màn hình Thống kê (Statistics)")
+            // Chưa có màn hình thống kê thật, tạm hiển thị placeholder.
+            PlaceholderScreen(text = stringResource(R.string.placeholder_statistics))
         }
     }
 }
 
 @Composable
-private fun PlaceholderScreen(title: String) {
+private fun PlaceholderScreen(text: String) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = title,
+            text = text,
             style = MaterialTheme.typography.headlineMedium
         )
     }
@@ -57,9 +71,8 @@ private fun PlaceholderScreen(title: String) {
 
 @Preview(showBackground = true)
 @Composable
-fun AppNavigationPreview() {
+private fun PlaceholderScreenPreview() {
     VocabBuilderTheme {
-        AppNavigation(navController = rememberNavController())
+        PlaceholderScreen(text = stringResource(R.string.placeholder_statistics))
     }
 }
-

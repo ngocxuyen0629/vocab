@@ -15,6 +15,7 @@ import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = application as VocabApp
         setContent {
             VocabBuilderTheme {
                 val navController = rememberNavController()
@@ -26,6 +27,8 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     AppNavigation(
                         navController = navController,
+                        repository = app.repository,
+                        tts = app.tts,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }

@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -27,25 +28,17 @@ fun BottomNavigationBar(
             NavigationBarItem(
                 selected = currentRoute == screen.route,
                 onClick = {
-                    if (currentRoute != screen.route) {
-                        navController.navigate(screen.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
+                    navController.navigate(screen.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
                         }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 },
-                icon = {
-                    Icon(
-                        imageVector = screen.icon,
-                        contentDescription = screen.title
-                    )
-                },
-                label = {
-                    Text(text = screen.title)
-                }
+                // Icon chỉ mang tính trang trí, label bên dưới đã mô tả tab cho TalkBack.
+                icon = { Icon(imageVector = screen.icon, contentDescription = null) },
+                label = { Text(text = stringResource(screen.titleRes)) }
             )
         }
     }
@@ -53,9 +46,8 @@ fun BottomNavigationBar(
 
 @Preview(showBackground = true)
 @Composable
-fun BottomNavigationBarPreview() {
+private fun BottomNavigationBarPreview() {
     VocabBuilderTheme {
         BottomNavigationBar(navController = rememberNavController())
     }
 }
-

@@ -61,7 +61,7 @@ fun SavedScreenContent(
 
 @Preview(showBackground = true)
 @Composable
-fun SavedScreenPreview() {
+private fun SavedScreenPreview() {
     VocabBuilderTheme {
         SavedScreenContent(
             words = listOf(
@@ -73,4 +73,3 @@ fun SavedScreenPreview() {
         )
     }
 }
-
