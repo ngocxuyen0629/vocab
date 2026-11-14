@@ -46,6 +46,8 @@ app/src/main/java/com/uit/vocabbuilder/
 
 > `SavedViewModel` được dùng chung cho 3 màn: Đã lưu, Thẻ lật, Trắc nghiệm.
 
+Phạm vi, kiến trúc MVVM và hợp đồng dữ liệu giữa các module: xem [docs/architecture.md](docs/architecture.md).
+
 ## Chạy dự án
 1. Mở thư mục này bằng Android Studio (Ladybug trở lên, JDK 17+).
 2. Sync Gradle, chọn emulator/thiết bị (minSdk 24) rồi Run.
