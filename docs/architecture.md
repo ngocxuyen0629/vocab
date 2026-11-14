@@ -63,7 +63,9 @@ com.uit.vocabbuilder/
 ├── domain/
 │   ├── model/                         Model dùng chung (không phụ thuộc Room/Retrofit)
 │   ├── repository/                    Interface Repository (hợp đồng, xem mục 4)
-│   └── Speaker.kt                     Interface phát âm
+│   ├── Speaker.kt                     Interface phát âm
+│   ├── Clock.kt                       Nguồn thời gian (tiêm vào repository)
+│   └── WordText.kt                    normalizeWord(): chuẩn hóa khóa từ, dùng chung
 ├── ui/                                                                            (TV1: UI)
 │   ├── navigation/  theme/  common/
 │   └── search/  saved/  flashcard/  quiz/
@@ -140,6 +142,14 @@ sealed interface SaveQuizResult {
 }
 ```
 
+Các định nghĩa nhỏ dùng chung (`domain`):
+
+```kotlin
+fun interface Clock { fun now(): Long }                  // epoch millis; bản thật = System.currentTimeMillis()
+fun interface Speaker { fun speak(text: String) }        // TtsManager cài đặt; test/preview dùng bản giả
+fun normalizeWord(text: String): String = text.trim().lowercase()
+```
+
 Ghi chú:
 
 - **Yêu thích** nằm trong `Word` ngay từ S1 (thiết kế cả 4 phần theo #4); UI và logic bật/tắt làm ở S3 (#12).
@@ -168,7 +178,7 @@ interface SavedWordRepository {                          // TV2
     suspend fun save(detail: WordDetail): SaveResult
     suspend fun delete(text: String): Boolean            // true nếu đã xóa
 
-    val favoriteWords: Flow<List<Word>>                  // S3 (#12)
+    val favoriteWords: Flow<List<Word>>                  // UI dùng ở S3 (#12)
     suspend fun setFavorite(text: String, favorite: Boolean): Boolean   // false nếu từ chưa được lưu
 }
 
@@ -188,7 +198,8 @@ interface QuizRepository {                               // TV2 (TV3 dùng)
 ```
 
 **Ghi lịch sử tra:** `DictionaryRepository.lookup` **chỉ tra từ**, không có tác dụng phụ. Khi `lookup` trả `Found`,
-ViewModel gọi `SearchHistoryRepository.record(detail.text)` riêng; lỗi ghi lịch sử không được làm hỏng kết quả tra.
+ViewModel gọi `SearchHistoryRepository.record(detail.text)` riêng. `record` không trả lỗi: implementation tự bắt lỗi DB
+(ghi log và bỏ qua), nên lỗi ghi lịch sử không bao giờ làm hỏng kết quả tra.
 `record` nhận **`WordDetail.text`** (từ chuẩn do từ điển trả về, không phải chữ người dùng gõ) và dùng cùng quy tắc
 chuẩn hóa `trim().lowercase()` như từ đã lưu, nên "Apple" và "apple" là một dòng và "tra lại thì đưa lên đầu" đúng.
 
@@ -196,7 +207,9 @@ chuẩn hóa `trim().lowercase()` như từ đã lưu, nên "Apple" và "apple" 
 (UI giữ câu trả lời trong bộ nhớ), nên không có phiên dở dang bị bỏ lại trong DB và không có chuyện "chốt" hai lần.
 Repository tự tính `isCorrect` (so `chosenAnswer` với `correctAnswer`), `totalQuestions` và `correctCount` từ `answers`,
 nên số liệu không thể lệch với câu trả lời. Repository lưu `position` theo thứ tự gửi lên và trả `answers` sắp theo `position`.
-`answers` rỗng thì trả `SaveQuizResult.Failed` (không tạo phiên rỗng).
+Implementation tự tra từ đã lưu theo `normalizeWord(text)` để gắn khóa ngoại (`savedWordId`); từ chưa/không còn
+được lưu thì khóa ngoại để null, câu trả lời vẫn giữ `text` và `correctAnswer` để xem lại.
+Trả `SaveQuizResult.Failed` (và không tạo gì trong DB) khi `answers` rỗng hoặc `startedAt` lớn hơn thời điểm hiện tại của `Clock`.
 
 **Thời gian:** repository không gọi `System.currentTimeMillis()` trực tiếp. Mọi thời điểm do repository tạo
 (`finishedAt`, `searchedAt`) lấy từ một `Clock` được tiêm vào constructor, để unit test điều khiển được giờ;
@@ -205,9 +218,11 @@ nên số liệu không thể lệch với câu trả lời. Repository lưu `po
 **Thống kê** (#15, #18) tính từ `sessions` và `savedWords` nên chưa cần interface riêng; nếu truy vấn
 tổng hợp cần tối ưu thì thêm sau theo quy trình 4.4.
 
-**Khóa duy nhất của từ là `text`** (từ đã lưu **và** lịch sử tra), chuẩn hóa bằng `trim().lowercase()` **một chỗ duy nhất**:
-bên trong implementation của repository (không phải UI hay ViewModel). Nhờ vậy "Apple" và "apple"
-là cùng một từ, và màn tra từ (chỉ có `WordDetail`, không có `id`) vẫn gọi được `delete(text)` để bỏ lưu.
+**Khóa duy nhất của từ là `text`** (từ đã lưu **và** lịch sử tra), chuẩn hóa bằng **một hàm duy nhất**
+`normalizeWord(text) = text.trim().lowercase()` nằm trong `domain`. Mọi implementation (`DictionaryRepository`,
+`SavedWordRepository`, `SearchHistoryRepository`, `QuizRepository`) gọi hàm này; UI và ViewModel không tự chuẩn hóa.
+Nhờ vậy "Apple" và "apple" là cùng một từ ở mọi nơi, và màn tra từ (chỉ có `WordDetail`, không có `id`)
+vẫn gọi được `delete(text)` để bỏ lưu.
 
 **Quy tắc `save(detail)`:** lưu **định nghĩa đầu tiên của nghĩa (meaning) đầu tiên có định nghĩa**
 (đúng với hành vi hiện tại của `DictionaryMapper`). Nếu `detail` không có nghĩa nào để lưu thì
