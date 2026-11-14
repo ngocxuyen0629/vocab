@@ -2,6 +2,7 @@ package com.uit.vocabbuilder.data.repository
 
 import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.data.local.dao.WordDao
+import com.uit.vocabbuilder.data.local.mapper.normalizeWord
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
 import com.uit.vocabbuilder.data.remote.dto.DictionaryEntryDto
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +26,9 @@ class WordRepository(
         Result.failure(Exception("Không tìm thấy từ này"))
     }
 
-    suspend fun isSaved(word: String) = dao.exists(word)
-    suspend fun save(word: SavedWord) = dao.insert(word)
+    // Bản cũ, chỉ còn tới khi UI chuyển sang SavedWordRepository. Dùng chung bảng nên phải
+    // chuẩn hóa khóa giống SavedWordRepositoryImpl, không thì tạo dòng mà repository mới không tìm thấy.
+    suspend fun isSaved(word: String) = dao.exists(normalizeWord(word))
+    suspend fun save(word: SavedWord) = dao.insert(word.copy(word = normalizeWord(word.word)))
     suspend fun delete(word: SavedWord) = dao.delete(word)
 }
