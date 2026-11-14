@@ -1,0 +1,5 @@
+# Chuẩn hóa line ending giữa Windows/macOS/Linux để gradlew chạy được trên mọi máy
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
