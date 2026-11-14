@@ -50,6 +50,14 @@ app/src/main/java/com/uit/vocabbuilder/
 1. Mở thư mục này bằng Android Studio (Ladybug trở lên, JDK 17+).
 2. Sync Gradle, chọn emulator/thiết bị (minSdk 24) rồi Run.
 
+Dòng lệnh (dùng Gradle wrapper, không cần cài Gradle):
+```
+./gradlew assembleDebug        # build APK debug  (Windows: gradlew.bat assembleDebug)
+./gradlew lintDebug            # lint
+./gradlew testDebugUnitTest    # unit test
+```
+`local.properties` (đường dẫn Android SDK) do Android Studio tự tạo, **không commit**.
+
 ## Quy ước Git
 
 ### Nhánh (branch)
