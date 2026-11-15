@@ -1,0 +1,56 @@
+package com.uit.vocabbuilder.data.local.database
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/** Các bước nâng schema. SQL khớp với app/schemas/.../<version>.json do Room sinh. */
+object Migrations {
+
+    /**
+     * v1 -> v2: chuẩn hóa từ đã lưu, thêm cờ yêu thích, bảng lịch sử tra và hai bảng quiz.
+     *
+     * v1 lưu `word` nguyên văn từ API và unique phân biệt hoa thường, nên có thể có cả
+     * "Apple" lẫn "apple". Giữ dòng lưu sớm nhất (id nhỏ nhất) của mỗi từ rồi đổi về dạng
+     * trim + lowercase, khớp với normalizeWord. lower() của SQLite chỉ đổi chữ ASCII:
+     * đủ cho từ tiếng Anh, khác String.lowercase() với chữ có dấu.
+     */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "DELETE FROM `saved_words` WHERE `id` NOT IN " +
+                    "(SELECT MIN(`id`) FROM `saved_words` GROUP BY lower(trim(`word`)))",
+            )
+            db.execSQL("UPDATE `saved_words` SET `word` = lower(trim(`word`))")
+
+            db.execSQL("ALTER TABLE `saved_words` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `search_history` (`word` TEXT NOT NULL, " +
+                    "`searchedAt` INTEGER NOT NULL, PRIMARY KEY(`word`))",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_search_history_searchedAt` ON `search_history` (`searchedAt`)",
+            )
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `quiz_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`startedAt` INTEGER NOT NULL, `finishedAt` INTEGER NOT NULL, " +
+                    "`totalQuestions` INTEGER NOT NULL, `correctCount` INTEGER NOT NULL)",
+            )
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `quiz_answers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`sessionId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `word` TEXT NOT NULL, " +
+                    "`chosenAnswer` TEXT NOT NULL, `correctAnswer` TEXT NOT NULL, `isCorrect` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`sessionId`) REFERENCES `quiz_sessions`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_quiz_answers_sessionId_position` " +
+                    "ON `quiz_answers` (`sessionId`, `position`)",
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+}
