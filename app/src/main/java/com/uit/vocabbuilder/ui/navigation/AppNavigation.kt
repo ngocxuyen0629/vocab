@@ -9,7 +9,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.NavType
@@ -45,8 +47,10 @@ fun AppNavigation(
         startDestination = Screen.Search.route,
         modifier = modifier
     ) {
-        composable(Screen.Search.route) {
-            SearchScreen(onOpenWord = { navController.navigate(Routes.wordDetail(it)) })
+        composable(Screen.Search.route) { entry ->
+            SearchScreen(onOpenWord = { word ->
+                if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
+            })
         }
         composable(
             route = Routes.WORD_DETAIL,
@@ -58,7 +62,7 @@ fun AppNavigation(
                     WordDetailViewModel(text, dictionaryRepository, savedWordRepository)
                 }),
                 speaker = tts,
-                onBack = { navController.popBackStack() },
+                onBack = { if (entry.isResumed()) navController.popBackStack() },
             )
         }
         composable(Screen.Saved.route) {
@@ -76,6 +80,13 @@ fun AppNavigation(
         }
     }
 }
+
+/**
+ * Chỉ điều hướng khi màn đang hiển thị. Bấm nhanh 2 lần thì lần sau rơi vào lúc màn đang
+ * chuyển (không còn RESUMED) nên bị bỏ qua: tránh mở 2 màn Chi tiết, hoặc pop luôn màn
+ * Tra từ làm NavHost trống.
+ */
+private fun NavBackStackEntry.isResumed() = lifecycle.currentState == Lifecycle.State.RESUMED
 
 @Composable
 private fun PlaceholderScreen(text: String) {
