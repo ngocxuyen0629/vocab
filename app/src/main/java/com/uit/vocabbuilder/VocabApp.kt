@@ -3,10 +3,12 @@ package com.uit.vocabbuilder
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
+import com.uit.vocabbuilder.data.repository.AppRepositories
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
 import com.uit.vocabbuilder.data.repository.WordRepository
+import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
@@ -19,6 +21,8 @@ class VocabApp : Application() {
 
     /** Bản cũ, UI hiện còn dùng; bỏ khi các màn chuyển sang interface trong domain. */
     lateinit var repository: WordRepository
+        private set
+    lateinit var dictionaryRepository: DictionaryRepository
         private set
     lateinit var savedWordRepository: SavedWordRepository
         private set
@@ -38,6 +42,7 @@ class VocabApp : Application() {
             .create(DictionaryApi::class.java)
         val db = AppDatabase.create(this)
         repository = WordRepository(api, db.wordDao())
+        dictionaryRepository = AppRepositories.dictionary(api)
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())
