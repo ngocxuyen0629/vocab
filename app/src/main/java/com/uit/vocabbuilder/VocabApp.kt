@@ -22,8 +22,6 @@ class VocabApp : Application() {
     /** Bản cũ, UI hiện còn dùng; bỏ khi các màn chuyển sang interface trong domain. */
     lateinit var repository: WordRepository
         private set
-    lateinit var dictionaryRepository: DictionaryRepository
-        private set
     lateinit var savedWordRepository: SavedWordRepository
         private set
     lateinit var searchHistoryRepository: SearchHistoryRepository
@@ -33,16 +31,24 @@ class VocabApp : Application() {
     lateinit var tts: TtsManager
         private set
 
-    override fun onCreate() {
-        super.onCreate()
-        val api = Retrofit.Builder()
+    private val api: DictionaryApi by lazy {
+        Retrofit.Builder()
             .baseUrl(DictionaryApi.BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(DictionaryApi::class.java)
+    }
+
+    /**
+     * Tạo lúc dùng lần đầu (khi mở màn Chi tiết), không phải lúc khởi động: bản release chưa có
+     * DictionaryRepository chính thức nên dừng bằng TODO, nhưng chỉ khi tra từ; các tab khác vẫn chạy.
+     */
+    val dictionaryRepository: DictionaryRepository by lazy { AppRepositories.dictionary(api) }
+
+    override fun onCreate() {
+        super.onCreate()
         val db = AppDatabase.create(this)
         repository = WordRepository(api, db.wordDao())
-        dictionaryRepository = AppRepositories.dictionary(api)
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())

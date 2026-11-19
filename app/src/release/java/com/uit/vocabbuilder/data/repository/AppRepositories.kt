@@ -5,7 +5,8 @@ import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 
 /**
  * Bản release: chưa có DictionaryRepository chính thức (#6, #7). Bản tạm chỉ nằm trong
- * `src/debug`, nên bản release dừng ngay với thông báo rõ thay vì chạy bằng code tạm.
+ * `src/debug`, nên bản release dừng với thông báo rõ khi mở màn tra từ (VocabApp tạo lazy),
+ * thay vì chạy bằng code tạm; các tab khác vẫn dùng được.
  */
 object AppRepositories {
     fun dictionary(api: DictionaryApi): DictionaryRepository =

@@ -35,7 +35,8 @@ import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 @Composable
 fun AppNavigation(
     navController: NavHostController,
-    dictionaryRepository: DictionaryRepository,
+    // Hàm thay vì giá trị: chỉ tạo repository khi mở màn Chi tiết (xem VocabApp.dictionaryRepository).
+    dictionaryRepository: () -> DictionaryRepository,
     savedWordRepository: SavedWordRepository,
     // Màn Đã lưu / Thẻ lật / Trắc nghiệm còn dùng repository cũ, chuyển sang domain ở Sprint 3-4.
     repository: WordRepository,
@@ -59,7 +60,7 @@ fun AppNavigation(
             val text = entry.arguments?.getString(Routes.WORD_ARG).orEmpty()
             WordDetailScreen(
                 vm = viewModel(factory = factory {
-                    WordDetailViewModel(text, dictionaryRepository, savedWordRepository)
+                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository)
                 }),
                 speaker = tts,
                 onBack = { if (entry.isResumed()) navController.popBackStack() },

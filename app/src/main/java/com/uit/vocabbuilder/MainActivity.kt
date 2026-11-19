@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 ) { innerPadding ->
                     AppNavigation(
                         navController = navController,
-                        dictionaryRepository = app.dictionaryRepository,
+                        dictionaryRepository = { app.dictionaryRepository },
                         savedWordRepository = app.savedWordRepository,
                         repository = app.repository,
                         tts = app.tts,
