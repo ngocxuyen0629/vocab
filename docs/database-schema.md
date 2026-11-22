@@ -53,6 +53,10 @@ erDiagram
 - **Khóa của từ** là `word` đã chuẩn hóa `trim().lowercase()`, làm ở một chỗ (`normalizeWord` trong
   `data/local/mapper`) và chỉ gọi trong implementation của repository. "Apple" và "apple" là một từ,
   ở cả `saved_words` lẫn `search_history`.
+- **Lưu từ từ màn Word Detail** (#8): gọi `SavedWordRepository.save(detail)`, lưu định nghĩa đầu tiên của nghĩa
+  đầu tiên có định nghĩa. Chống trùng nhờ unique index trên `word` + `OnConflictStrategy.IGNORE`: lưu lại
+  (kể cả khác hoa thường hay bấm nhiều lần) trả `SaveResult.AlreadyExists` và giữ nguyên dòng cũ. Nút Lưu/Bỏ lưu
+  theo dõi `isSaved(text)`; Flow này tự phát giá trị mới sau `save`/`delete`.
 - **Yêu thích** là cột `isFavorite` của `saved_words`: chỉ từ đã lưu mới đánh dấu được
   (`setFavorite` trả `false` nếu chưa lưu), và bỏ lưu là mất luôn đánh dấu.
 - **Lịch sử tra**: `word` là khóa chính nên tra lại chỉ cập nhật `searchedAt` (dùng `@Upsert`, không đổi id).
