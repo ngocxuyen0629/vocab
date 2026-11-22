@@ -1,0 +1,97 @@
+package com.uit.vocabbuilder.tts
+
+import android.speech.tts.TextToSpeech
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowTextToSpeech
+import java.util.Locale
+
+@RunWith(RobolectricTestRunner::class)
+class TtsManagerTest {
+    private lateinit var manager: TtsManager
+    private lateinit var shadow: ShadowTextToSpeech
+
+    @Before
+    fun setUp() {
+        ShadowTextToSpeech.reset()
+        manager = TtsManager(ApplicationProvider.getApplicationContext())
+        shadow = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        shadow.clearLastSpokenText()
+    }
+
+    @After
+    fun tearDown() = ShadowTextToSpeech.reset()
+
+    private fun init(status: Int) {
+        if (status == TextToSpeech.SUCCESS) ShadowTextToSpeech.addLanguageAvailability(Locale.US)
+        shadow.onInitListener.onInit(status)
+    }
+
+    @Test
+    fun pendingWordIsPlayedWhenInitSucceeds() {
+        manager.speak("hello")
+        assertNull(shadow.lastSpokenText)
+        init(TextToSpeech.SUCCESS)
+        assertEquals("hello", shadow.lastSpokenText)
+    }
+
+    @Test
+    fun onlyLastPendingWordIsPlayed() {
+        manager.speak("first")
+        manager.speak("second")
+        init(TextToSpeech.SUCCESS)
+        assertEquals("second", shadow.lastSpokenText)
+    }
+
+    @Test
+    fun pendingWordIsDroppedWhenInitFails() {
+        manager.speak("hello")
+        init(TextToSpeech.ERROR)
+        assertNull(shadow.lastSpokenText)
+    }
+
+    @Test
+    fun speakPlaysImmediatelyWhenReady() {
+        init(TextToSpeech.SUCCESS)
+        manager.speak("world")
+        assertEquals("world", shadow.lastSpokenText)
+    }
+
+    @Test
+    fun blankTextIsIgnored() {
+        init(TextToSpeech.SUCCESS)
+        manager.speak("   ")
+        assertNull(shadow.lastSpokenText)
+    }
+
+    @Test
+    fun pendingWordIsNotPlayedAfterShutdown() {
+        manager.speak("hello")
+        manager.shutdown()
+        init(TextToSpeech.SUCCESS)
+        assertNull(shadow.lastSpokenText)
+    }
+
+    @Test
+    fun speakAfterShutdownIsIgnored() {
+        init(TextToSpeech.SUCCESS)
+        manager.shutdown()
+        manager.speak("hello")
+        assertNull(shadow.lastSpokenText)
+    }
+
+    @Test
+    fun recoversFromUnavailableWhenLanguageBecomesAvailable() {
+        init(TextToSpeech.ERROR)
+        ShadowTextToSpeech.addLanguageAvailability(Locale.US)
+        manager.speak("hello")
+        assertEquals("hello", shadow.lastSpokenText)
+    }
+}
