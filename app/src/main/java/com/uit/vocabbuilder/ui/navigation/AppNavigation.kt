@@ -9,25 +9,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.data.repository.WordRepository
+import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.tts.TtsManager
 import com.uit.vocabbuilder.ui.common.factory
+import com.uit.vocabbuilder.ui.detail.WordDetailScreen
+import com.uit.vocabbuilder.ui.detail.WordDetailViewModel
 import com.uit.vocabbuilder.ui.flashcard.FlashcardScreen
 import com.uit.vocabbuilder.ui.quiz.QuizScreen
 import com.uit.vocabbuilder.ui.saved.SavedScreen
 import com.uit.vocabbuilder.ui.saved.SavedViewModel
 import com.uit.vocabbuilder.ui.search.SearchScreen
-import com.uit.vocabbuilder.ui.search.SearchViewModel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun AppNavigation(
     navController: NavHostController,
+    // Hàm thay vì giá trị: chỉ tạo repository khi mở màn Chi tiết (xem VocabApp.dictionaryRepository).
+    dictionaryRepository: () -> DictionaryRepository,
+    savedWordRepository: SavedWordRepository,
+    // Màn Đã lưu / Thẻ lật / Trắc nghiệm còn dùng repository cũ, chuyển sang domain ở Sprint 3-4.
     repository: WordRepository,
     tts: TtsManager,
     modifier: Modifier = Modifier
@@ -37,8 +48,23 @@ fun AppNavigation(
         startDestination = Screen.Search.route,
         modifier = modifier
     ) {
-        composable(Screen.Search.route) {
-            SearchScreen(viewModel(factory = factory { SearchViewModel(repository) }), tts)
+        composable(Screen.Search.route) { entry ->
+            SearchScreen(onOpenWord = { word ->
+                if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
+            })
+        }
+        composable(
+            route = Routes.WORD_DETAIL,
+            arguments = listOf(navArgument(Routes.WORD_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            val text = entry.arguments?.getString(Routes.WORD_ARG).orEmpty()
+            WordDetailScreen(
+                vm = viewModel(factory = factory {
+                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository)
+                }),
+                speaker = tts,
+                onBack = { if (entry.isResumed()) navController.popBackStack() },
+            )
         }
         composable(Screen.Saved.route) {
             SavedScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
@@ -55,6 +81,13 @@ fun AppNavigation(
         }
     }
 }
+
+/**
+ * Chỉ điều hướng khi màn đang hiển thị. Bấm nhanh 2 lần thì lần sau rơi vào lúc màn đang
+ * chuyển (không còn RESUMED) nên bị bỏ qua: tránh mở 2 màn Chi tiết, hoặc pop luôn màn
+ * Tra từ làm NavHost trống.
+ */
+private fun NavBackStackEntry.isResumed() = lifecycle.currentState == Lifecycle.State.RESUMED
 
 @Composable
 private fun PlaceholderScreen(text: String) {

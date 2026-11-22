@@ -9,4 +9,41 @@
     <string name="nav_statistics">Thống kê</string>
 
     <string name="placeholder_statistics">Màn hình Thống kê (sắp ra mắt)</string>
+
+    <!-- Home / Search -->
+    <string name="search_title">Tra từ điển</string>
+    <string name="search_subtitle">Tra phiên âm, nghĩa và ví dụ của từ tiếng Anh</string>
+    <string name="search_hint">Nhập từ tiếng Anh</string>
+    <string name="search_action">Tra từ</string>
+    <string name="search_clear">Xóa nội dung</string>
+    <string name="search_error_empty">Vui lòng nhập một từ</string>
+    <string name="search_error_invalid">Chỉ nhập chữ cái tiếng Anh (có thể kèm dấu cách, - hoặc \')</string>
+    <string name="search_suggestions">Thử tra</string>
+
+    <!-- Word detail -->
+    <string name="detail_back">Quay lại</string>
+    <string name="detail_loading">Đang tra từ…</string>
+    <string name="detail_speak">Phát âm %1$s</string>
+    <string name="detail_save">Lưu từ</string>
+    <string name="detail_saved">Đã lưu</string>
+    <string name="detail_example">Ví dụ: “%1$s”</string>
+    <string name="detail_no_definitions">Từ này chưa có định nghĩa nào.</string>
+    <string name="detail_retry">Thử lại</string>
+    <string name="detail_search_other">Tra từ khác</string>
+    <string name="detail_unknown_part_of_speech">khác</string>
+
+    <string name="error_not_found_title">Không tìm thấy “%1$s”</string>
+    <string name="error_not_found_body">Kiểm tra lại chính tả hoặc thử một từ khác.</string>
+    <string name="error_network_title">Không có kết nối mạng</string>
+    <string name="error_network_body">Kiểm tra Wi‑Fi hoặc dữ liệu di động rồi thử lại.</string>
+    <string name="error_server_title">Máy chủ từ điển đang gặp sự cố</string>
+    <string name="error_server_body">Mã lỗi %1$d. Vui lòng thử lại sau ít phút.</string>
+    <string name="error_unknown_title">Đã xảy ra lỗi</string>
+    <string name="error_unknown_body">Không đọc được dữ liệu từ điển. Vui lòng thử lại.</string>
+
+    <string name="message_saved">Đã lưu “%1$s” vào danh sách</string>
+    <string name="message_already_saved">“%1$s” đã có trong danh sách</string>
+    <string name="message_removed">Đã bỏ lưu “%1$s”</string>
+    <string name="message_save_failed">Không lưu được từ, vui lòng thử lại</string>
+    <string name="message_remove_failed">Không bỏ lưu được từ, vui lòng thử lại</string>
 </resources>
