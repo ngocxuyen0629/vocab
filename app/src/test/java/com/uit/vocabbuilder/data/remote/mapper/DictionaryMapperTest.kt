@@ -1,4 +1,4 @@
-package com.uit.vocabbuilder.data.repository.interim
+package com.uit.vocabbuilder.data.remote.mapper
 
 import com.uit.vocabbuilder.data.remote.dto.DefinitionDto
 import com.uit.vocabbuilder.data.remote.dto.DictionaryEntryDto
@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class WordDetailMapperTest {
+class DictionaryMapperTest {
 
     @Test
     fun `empty response maps to null`() {
