@@ -1,5 +1,9 @@
 package com.uit.vocabbuilder.data.repository
 
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import com.uit.vocabbuilder.data.local.DemoSeed
 import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.data.local.dao.WordDao
 import com.uit.vocabbuilder.data.local.mapper.normalizeWord
@@ -14,6 +18,21 @@ class WordRepository(
     private val dao: WordDao,
 ) {
     val savedWords: Flow<List<SavedWord>> = dao.observeAll()
+
+    /** Sổ từ tải theo trang 20 từ; ViewModel nên gọi `.cachedIn(viewModelScope)`. */
+    fun savedWordsPaged(): Flow<PagingData<SavedWord>> =
+        Pager(
+            config = PagingConfig(
+                pageSize = PAGE_SIZE,
+                prefetchDistance = 10, // còn 10 dòng nữa là tải trang kế
+                enablePlaceholders = false,
+            ),
+            // Phải tạo PagingSource mới mỗi lần: Room vô hiệu hoá cái cũ khi bảng đổi.
+            pagingSourceFactory = { dao.pagingSource() },
+        ).flow
+
+    /** Chỉ cho demo Paging: thêm 1.000 từ mẫu nếu chưa có. */
+    suspend fun seedDemoWords() = DemoSeed.seed(dao)
 
     suspend fun lookup(word: String): Result<DictionaryEntryDto> = try {
         val entry = api.lookup(word.trim().lowercase()).first()
@@ -31,4 +50,8 @@ class WordRepository(
     suspend fun isSaved(word: String) = dao.exists(normalizeWord(word))
     suspend fun save(word: SavedWord) = dao.insert(word.copy(word = normalizeWord(word.word)))
     suspend fun delete(word: SavedWord) = dao.delete(word)
+
+    companion object {
+        const val PAGE_SIZE = 20
+    }
 }

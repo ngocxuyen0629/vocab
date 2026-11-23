@@ -1,5 +1,6 @@
 package com.uit.vocabbuilder.data.local.dao
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -13,6 +14,17 @@ interface WordDao {
     @Query("SELECT * FROM saved_words ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<SavedWord>>
 
+    /**
+     * Bản phân trang của [observeAll]: Room tự sinh PagingSource (key là vị trí dòng) và tự
+     * vô hiệu hoá nó khi bảng saved_words đổi, nên danh sách cập nhật mà không cần code thêm.
+     */
+    @Query("SELECT * FROM saved_words ORDER BY createdAt DESC")
+    fun pagingSource(): PagingSource<Int, SavedWord>
+
+    /** Tìm trong sổ từ theo trang; [q] khớp một phần của từ. */
+    @Query("SELECT * FROM saved_words WHERE word LIKE '%' || :q || '%' ORDER BY createdAt DESC")
+    fun searchPagingSource(q: String): PagingSource<Int, SavedWord>
+
     @Query("SELECT * FROM saved_words WHERE isFavorite = 1 ORDER BY createdAt DESC")
     fun observeFavorites(): Flow<List<SavedWord>>
 
@@ -22,6 +34,10 @@ interface WordDao {
     /** Trả về id dòng mới, hoặc -1 nếu từ đã tồn tại. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(word: SavedWord): Long
+
+    /** Chèn nhiều từ một lượt (dùng cho dữ liệu mẫu); từ đã tồn tại bị bỏ qua. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(words: List<SavedWord>)
 
     /** Trả về số dòng đã xóa. */
     @Query("DELETE FROM saved_words WHERE word = :word")
