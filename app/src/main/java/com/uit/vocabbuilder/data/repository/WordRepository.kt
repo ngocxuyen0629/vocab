@@ -31,6 +31,9 @@ class WordRepository(
             pagingSourceFactory = { dao.pagingSource() },
         ).flow
 
+    /** Tổng số từ trong bảng (COUNT), dùng cho bộ đếm của demo. */
+    val savedWordCount: Flow<Int> = dao.observeCount()
+
     /** Chỉ cho demo Paging: thêm 1.000 từ mẫu nếu chưa có. */
     suspend fun seedDemoWords() = DemoSeed.seed(dao)
 

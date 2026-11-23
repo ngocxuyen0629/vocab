@@ -3,34 +3,164 @@ package com.uit.vocabbuilder.ui.saved
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
+import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.ui.saved.demo.SlowDemoPagingSource
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
-    val words by vm.words.collectAsState()
-    SavedScreenContent(
-        words = words,
-        onSpeak = { tts.speak(it) },
-        onDelete = { vm.delete(it) }
-    )
+    val paged by vm.paged.collectAsState()
+    val slow by vm.slowSource.collectAsState()
+    val total by vm.totalCount.collectAsState()
+
+    Column(Modifier.fillMaxSize()) {
+        if (paged) {
+            val items = vm.pagedWords.collectAsLazyPagingItems()
+            DemoHeader(
+                paged = true,
+                slow = slow,
+                loaded = items.itemCount,
+                total = if (slow) SlowDemoPagingSource.TOTAL else total,
+                onPagedChange = vm::setPaged,
+                onSlowChange = vm::setSlowSource,
+            )
+            SavedPagedList(
+                items = items,
+                // Từ của nguồn giả không có trong Room, nên không cho xóa.
+                canDelete = !slow,
+                onSpeak = { tts.speak(it) },
+                onDelete = vm::delete,
+            )
+        } else {
+            // Bản cũ: collect cả List từ observeAll(), để so sánh "trước / sau".
+            val words by vm.words.collectAsState()
+            DemoHeader(
+                paged = false,
+                slow = slow,
+                loaded = words.size,
+                total = total,
+                onPagedChange = vm::setPaged,
+                onSlowChange = vm::setSlowSource,
+            )
+            SavedScreenContent(words = words, onSpeak = { tts.speak(it) }, onDelete = vm::delete)
+        }
+    }
+}
+
+/** Tiêu đề, bộ đếm "Đã tải X / tổng" và các nút đổi chế độ cho demo. */
+@Composable
+private fun DemoHeader(
+    paged: Boolean,
+    slow: Boolean,
+    loaded: Int,
+    total: Int,
+    onPagedChange: (Boolean) -> Unit,
+    onSlowChange: (Boolean) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        Text(stringResource(R.string.saved_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.saved_loaded_count, loaded, total),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = !paged,
+                onClick = { onPagedChange(false) },
+                label = { Text(stringResource(R.string.saved_mode_all)) },
+            )
+            Spacer(Modifier.width(8.dp))
+            FilterChip(
+                selected = paged,
+                onClick = { onPagedChange(true) },
+                label = { Text(stringResource(R.string.saved_mode_paged)) },
+            )
+            if (paged) {
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.saved_slow_source), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(8.dp))
+                Switch(checked = slow, onCheckedChange = onSlowChange)
+            }
+        }
+    }
+}
+
+/**
+ * Danh sách phân trang với 3 trạng thái: đang tải, lỗi (có "Thử lại") và trống.
+ *
+ * Vòng xoay / lỗi toàn màn chỉ hiện khi CHƯA có dòng nào. Khi bảng đổi (xóa một từ), Room làm
+ * mới danh sách và `refresh` thành Loading trong chốc lát; nếu thay cả danh sách bằng vòng xoay
+ * thì màn hình nháy và mất vị trí đang cuộn.
+ */
+@Composable
+fun SavedPagedList(
+    items: LazyPagingItems<SavedWord>,
+    canDelete: Boolean,
+    onSpeak: (String) -> Unit,
+    onDelete: (SavedWord) -> Unit,
+) {
+    val refresh = items.loadState.refresh
+    if (items.itemCount == 0) {
+        when {
+            refresh is LoadState.Loading -> FullScreenLoading()
+            refresh is LoadState.Error -> FullScreenError(refresh.error.message) { items.retry() }
+            // NotLoading lúc đầu (chưa tải lần nào) chưa chắc là trống: đợi tải xong hết mới báo.
+            items.loadState.append.endOfPaginationReached -> EmptySavedWords()
+            else -> FullScreenLoading()
+        }
+        return
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
+            // null chỉ xảy ra khi bật placeholder; app tắt placeholder nên luôn có dữ liệu.
+            items[index]?.let { WordCard(it, canDelete, onSpeak, onDelete) }
+        }
+        when (val append = items.loadState.append) {
+            is LoadState.Loading -> item(key = "append-loading") { LoadingRow() }
+            is LoadState.Error -> item(key = "append-error") {
+                ErrorRow(append.error.message) { items.retry() }
+            }
+            is LoadState.NotLoading -> Unit
+        }
+    }
 }
 
 @Composable
@@ -40,22 +170,84 @@ fun SavedScreenContent(
     onDelete: (SavedWord) -> Unit
 ) {
     if (words.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Chưa có từ nào được lưu.") }
+        EmptySavedWords()
         return
     }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(words, key = { it.id }) { w ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(w.word, style = MaterialTheme.typography.titleLarge)
-                    Text(w.definition)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { onSpeak(w.word) }) { Text("Phát âm") }
-                        TextButton(onClick = { onDelete(w) }) { Text("Xóa") }
-                    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(words, key = { it.id }) { w -> WordCard(w, canDelete = true, onSpeak, onDelete) }
+    }
+}
+
+@Composable
+private fun WordCard(
+    word: SavedWord,
+    canDelete: Boolean,
+    onSpeak: (String) -> Unit,
+    onDelete: (SavedWord) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(word.word, style = MaterialTheme.typography.titleLarge)
+            Text(word.definition)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { onSpeak(word.word) }) { Text(stringResource(R.string.saved_speak)) }
+                if (canDelete) {
+                    TextButton(onClick = { onDelete(word) }) { Text(stringResource(R.string.saved_delete)) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FullScreenLoading() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun FullScreenError(message: String?, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(message ?: stringResource(R.string.saved_error_unknown), color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = onRetry) { Text(stringResource(R.string.saved_retry)) }
+    }
+}
+
+@Composable
+private fun EmptySavedWords() {
+    Box(Modifier.fillMaxSize().padding(16.dp)) { Text(stringResource(R.string.saved_empty)) }
+}
+
+/** Dòng cuối danh sách khi đang tải trang kế. */
+@Composable
+private fun LoadingRow() {
+    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+/** Dòng cuối danh sách khi tải trang kế bị lỗi; "Thử lại" gọi retry() đúng trang đó. */
+@Composable
+private fun ErrorRow(message: String?, onRetry: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            message ?: stringResource(R.string.saved_error_unknown),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f),
+        )
+        Button(onClick = onRetry) { Text(stringResource(R.string.saved_retry)) }
     }
 }
 
@@ -72,4 +264,10 @@ private fun SavedScreenPreview() {
             onDelete = {}
         )
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ErrorRowPreview() {
+    VocabBuilderTheme { ErrorRow("Mất kết nối (giả lập)") {} }
 }

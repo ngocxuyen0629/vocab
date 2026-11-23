@@ -21,6 +21,10 @@ interface WordDao {
     @Query("SELECT * FROM saved_words ORDER BY createdAt DESC")
     fun pagingSource(): PagingSource<Int, SavedWord>
 
+    /** Tổng số từ đã lưu, cho bộ đếm "Đã tải X / tổng" của demo mà không phải đọc cả bảng. */
+    @Query("SELECT COUNT(*) FROM saved_words")
+    fun observeCount(): Flow<Int>
+
     /** Tìm trong sổ từ theo trang; [q] khớp một phần của từ. */
     @Query("SELECT * FROM saved_words WHERE word LIKE '%' || :q || '%' ORDER BY createdAt DESC")
     fun searchPagingSource(q: String): PagingSource<Int, SavedWord>
