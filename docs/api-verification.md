@@ -61,10 +61,6 @@ Unit test chỉ kiểm tra logic gọi `TextToSpeech`, không nghe được âm 
 - [ ] Tắt mạng: mở từ đã lưu từ danh sách vẫn hiện dữ liệu local
 - [ ] Từ không tồn tại (ví dụ `asdfghjkl`): hiện thông báo không tìm thấy
 
-## 4. Gợi ý nội dung báo cáo kỹ thuật
+## 4. Báo cáo kỹ thuật
 
-1. Chọn Free Dictionary API (miễn phí, không khóa, có phiên âm và ví dụ) và các giới hạn đã gặp ở mục 1.
-2. Kiến trúc lớp: `DictionaryApi` (Retrofit) → DTO → mapper → `DictionaryRepository` → `WordDetailViewModel` → UI; lỗi được mô hình hóa bằng `LookupError` thay vì exception.
-3. Quyết định dùng `TextToSpeech` thay cho audio của API, lý do: audio có thể rỗng, và TTS dùng được offline.
-4. Chiến lược offline: chỉ từ đã lưu mới xem lại được khi mất mạng; từ chưa lưu cần mạng.
-5. Kiểm thử: các test ở mục 3 và phần chưa kiểm thử tự động (âm thanh thật).
+Bản đầy đủ ở [technical-report-api-tts.md](technical-report-api-tts.md).
