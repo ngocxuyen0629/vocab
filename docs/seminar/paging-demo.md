@@ -5,7 +5,10 @@
 
 ## Kịch bản demo 5 bước (~4 phút)
 
-Chuẩn bị: mở sẵn emulator, app ở tab **Đã lưu**, tắt "Nguồn chậm". Bộ đếm "Đã tải X / tổng"
+Chuẩn bị: **xóa dữ liệu app trước mỗi lần tập** (Settings → Apps → Vocab Builder → Clear storage,
+hoặc `adb shell pm clear com.uit.vocabbuilder`) rồi mở lại app, để bảng chỉ có 1.000 từ seed. Bộ đếm
+đếm cả bảng `saved_words`, nên máy đã lưu vài từ thật sẽ ra `1012 / 1012` thay vì `1000 / 1000`.
+Sau đó mở tab **Đã lưu**, tắt "Nguồn chậm". Bộ đếm "Đã tải X / tổng"
 ở đầu màn hình là thứ cần chỉ cho lớp ở mọi bước.
 
 | # | Làm gì | Lớp thấy gì | Câu nói |

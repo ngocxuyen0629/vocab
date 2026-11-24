@@ -8,7 +8,8 @@ import java.io.IOException
 
 /**
  * Nguồn giả cho demo Paging: Room đọc quá nhanh (không kịp thấy vòng xoay) và gần như không
- * bao giờ lỗi, nên nguồn này trễ [delayMs] mỗi trang và báo lỗi MỘT lần khi tải trang [failAtPage].
+ * bao giờ lỗi, nên nguồn này trễ [delayMs] mỗi trang và báo lỗi MỘT lần ở lần tải đầu tiên chạm
+ * tới trang [failAtPage] (tính từ 1), bất kể lần tải đầu lấy bao nhiêu dòng. `failAtPage <= 0`: không lỗi.
  *
  * - Key là vị trí dòng bắt đầu (offset), không phải số trang: lần tải đầu có thể lớn hơn
  *   [pageSize] (initialLoadSize) mà các trang sau vẫn không trùng dòng, không trùng id.
@@ -28,8 +29,10 @@ class SlowDemoPagingSource(
         val offset = params.key ?: 0
         delay(delayMs) // giả lập mạng chậm
 
-        val page = offset / pageSize + 1 // trang tính từ 1, để nói trên lớp là "trang 3"
-        if (page == failAtPage && !failedOnce) {
+        // So bằng offset chứ không bằng số trang: initialLoadSize mặc định là 3 trang, khi đó
+        // các lần append bắt đầu ở 60, 80… và không bao giờ đúng bằng đầu trang 3 (offset 40).
+        val failFrom = (failAtPage - 1) * pageSize
+        if (failAtPage > 0 && !failedOnce && offset >= failFrom) {
             failedOnce = true
             return LoadResult.Error(IOException("Mất kết nối (giả lập)"))
         }

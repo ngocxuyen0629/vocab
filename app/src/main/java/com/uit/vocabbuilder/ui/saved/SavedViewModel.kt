@@ -29,6 +29,13 @@ class SavedViewModel(private val repo: WordRepository) : ViewModel() {
 
     // ----- Demo Paging 3 -----
 
+    /**
+     * Bản cũ cho chế độ "Tải hết" của demo: null cho tới khi Room trả lần đầu, để màn hình hiện
+     * vòng xoay thay vì nháy "chưa có từ" và bộ đếm 0 lúc vừa bấm chip.
+     */
+    val allWords: StateFlow<List<SavedWord>?> =
+        repo.savedWords.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _paged = MutableStateFlow(true)
     /** true: danh sách phân trang; false: bản cũ tải hết (để so sánh trước / sau). */
     val paged: StateFlow<Boolean> = _paged.asStateFlow()
@@ -37,9 +44,12 @@ class SavedViewModel(private val repo: WordRepository) : ViewModel() {
     /** true: dùng [SlowDemoPagingSource] (có trễ và lỗi một lần) thay cho Room. */
     val slowSource: StateFlow<Boolean> = _slowSource.asStateFlow()
 
-    /** Tổng số từ trong Room, cho bộ đếm "Đã tải X / tổng". */
-    val totalCount: StateFlow<Int> =
-        repo.savedWordCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    /**
+     * Tổng số từ trong Room, cho bộ đếm "Đã tải X / tổng"; null cho tới khi COUNT trả về, để không
+     * hiện "60 / 0" khi danh sách đã có sẵn trang từ cachedIn.
+     */
+    val totalCount: StateFlow<Int?> =
+        repo.savedWordCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
      * Đổi nguồn bằng flatMapLatest rồi cachedIn một lần ở cuối: mỗi lần bật/tắt "Nguồn chậm"

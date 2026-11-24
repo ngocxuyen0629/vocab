@@ -56,25 +56,24 @@ fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
                 onPagedChange = vm::setPaged,
                 onSlowChange = vm::setSlowSource,
             )
-            SavedPagedList(
-                items = items,
-                // Từ của nguồn giả không có trong Room, nên không cho xóa.
-                canDelete = !slow,
-                onSpeak = { tts.speak(it) },
-                onDelete = vm::delete,
-            )
+            SavedPagedList(items = items, onSpeak = { tts.speak(it) }, onDelete = vm::delete)
         } else {
             // Bản cũ: collect cả List từ observeAll(), để so sánh "trước / sau".
-            val words by vm.words.collectAsState()
+            val words by vm.allWords.collectAsState()
             DemoHeader(
                 paged = false,
                 slow = slow,
-                loaded = words.size,
+                loaded = words?.size,
                 total = total,
                 onPagedChange = vm::setPaged,
                 onSlowChange = vm::setSlowSource,
             )
-            SavedScreenContent(words = words, onSpeak = { tts.speak(it) }, onDelete = vm::delete)
+            val loadedWords = words
+            if (loadedWords == null) {
+                FullScreenLoading()
+            } else {
+                SavedScreenContent(words = loadedWords, onSpeak = { tts.speak(it) }, onDelete = vm::delete)
+            }
         }
     }
 }
@@ -84,15 +83,19 @@ fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
 private fun DemoHeader(
     paged: Boolean,
     slow: Boolean,
-    loaded: Int,
-    total: Int,
+    loaded: Int?,
+    total: Int?,
     onPagedChange: (Boolean) -> Unit,
     onSlowChange: (Boolean) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
         Text(stringResource(R.string.saved_title), style = MaterialTheme.typography.headlineSmall)
         Text(
-            stringResource(R.string.saved_loaded_count, loaded, total),
+            when {
+                loaded == null -> stringResource(R.string.saved_loading)
+                total == null -> stringResource(R.string.saved_loaded_count_no_total, loaded)
+                else -> stringResource(R.string.saved_loaded_count, loaded, total)
+            },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -128,7 +131,6 @@ private fun DemoHeader(
 @Composable
 fun SavedPagedList(
     items: LazyPagingItems<SavedWord>,
-    canDelete: Boolean,
     onSpeak: (String) -> Unit,
     onDelete: (SavedWord) -> Unit,
 ) {
@@ -149,9 +151,13 @@ fun SavedPagedList(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Refresh lỗi khi đã có dữ liệu (vd. sau một lần làm mới): giữ dòng cũ, báo lỗi ở đầu danh sách.
+        if (refresh is LoadState.Error) {
+            item(key = "refresh-error") { ErrorRow(refresh.error.message) { items.retry() } }
+        }
         items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
             // null chỉ xảy ra khi bật placeholder; app tắt placeholder nên luôn có dữ liệu.
-            items[index]?.let { WordCard(it, canDelete, onSpeak, onDelete) }
+            items[index]?.let { WordCard(it, onSpeak, onDelete) }
         }
         when (val append = items.loadState.append) {
             is LoadState.Loading -> item(key = "append-loading") { LoadingRow() }
@@ -178,14 +184,13 @@ fun SavedScreenContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(words, key = { it.id }) { w -> WordCard(w, canDelete = true, onSpeak, onDelete) }
+        items(words, key = { it.id }) { w -> WordCard(w, onSpeak, onDelete) }
     }
 }
 
 @Composable
 private fun WordCard(
     word: SavedWord,
-    canDelete: Boolean,
     onSpeak: (String) -> Unit,
     onDelete: (SavedWord) -> Unit,
 ) {
@@ -195,7 +200,9 @@ private fun WordCard(
             Text(word.definition)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onSpeak(word.word) }) { Text(stringResource(R.string.saved_speak)) }
-                if (canDelete) {
+                // Quyết định theo từng từ, không theo công tắc: lúc vừa đổi nguồn, danh sách còn giữ
+                // từ của nguồn cũ một lúc. Từ giả (id âm) không có trong Room nên không cho xóa.
+                if (word.id > 0) {
                     TextButton(onClick = { onDelete(word) }) { Text(stringResource(R.string.saved_delete)) }
                 }
             }

@@ -53,6 +53,8 @@
     <string name="saved_mode_paged">Paging 3</string>
     <string name="saved_slow_source">Nguồn chậm</string>
     <string name="saved_loaded_count">Đã tải %1$d / %2$d từ</string>
+    <string name="saved_loaded_count_no_total">Đã tải %1$d từ</string>
+    <string name="saved_loading">Đang tải…</string>
     <string name="saved_empty">Chưa có từ nào được lưu.</string>
     <string name="saved_speak">Phát âm</string>
     <string name="saved_delete">Xóa</string>

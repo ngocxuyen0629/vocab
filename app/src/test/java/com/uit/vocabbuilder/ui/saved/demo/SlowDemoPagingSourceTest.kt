@@ -42,6 +42,16 @@ class SlowDemoPagingSourceTest {
     }
 
     @Test
+    fun defaultInitialLoad_stillFailsOnFirstAppendPastPage3() = runTest {
+        // initialLoadSize mặc định = 60: lần append đầu bắt đầu ở offset 60, đã qua trang 3 nên phải lỗi.
+        val pager = TestPager(PagingConfig(pageSize = pageSize), SlowDemoPagingSource(pageSize))
+        pager.refresh()
+
+        assertTrue(pager.append() is LoadResult.Error)
+        assertEquals("word61", (pager.append() as LoadResult.Page).data.first().word)
+    }
+
+    @Test
     fun newInstance_failsAgain_forNextRehearsal() = runTest {
         repeat(2) {
             val pager = TestPager(onePageFirst, SlowDemoPagingSource(pageSize))
