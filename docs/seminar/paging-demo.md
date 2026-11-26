@@ -22,7 +22,8 @@ Sau đó mở tab **Đã lưu**, tắt "Nguồn chậm". Bộ đếm "Đã tải
 Mẹo khi tập:
 - Muốn thấy lại lỗi ở bước 4: tắt rồi bật lại "Nguồn chậm" (mỗi lần bật là một nguồn mới).
 - Xoay màn hình ở bước 3 để cho thấy `cachedIn`: bộ đếm giữ nguyên, không tải lại từ 60.
-- Muốn có lại `word1` sau bước 5: mở lại app, seed sẽ thêm lại từ đã thiếu.
+- Muốn có lại `word1` sau bước 5: mở lại app là seed thêm lại. Seed chỉ kiểm tra `word1`, nên nếu lúc
+  tập lỡ xóa từ khác (vd. `word5`) thì phải xóa dữ liệu app (`adb shell pm clear com.uit.vocabbuilder`).
 - Nếu tập quá giờ: bỏ bước 1 (nói miệng "bản cũ tải cả 1.000 từ").
 
 ## 3 slide

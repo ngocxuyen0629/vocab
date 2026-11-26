@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -51,12 +52,19 @@ fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
             DemoHeader(
                 paged = true,
                 slow = slow,
-                loaded = items.itemCount,
+                // Vừa đổi nguồn thì list còn giữ dòng của nguồn cũ cho tới khi trang đầu về; lúc đó
+                // ghi "Đang tải…" thay vì kiểu "120 / 1000". Room refresh (vd. khi xóa) chỉ vài ms.
+                loaded = if (items.loadState.refresh is LoadState.Loading) null else items.itemCount,
                 total = if (slow) SlowDemoPagingSource.TOTAL else total,
                 onPagedChange = vm::setPaged,
                 onSlowChange = vm::setSlowSource,
             )
-            SavedPagedList(items = items, onSpeak = { tts.speak(it) }, onDelete = vm::delete)
+            // key(slow): đổi nguồn thì tạo LazyListState mới, danh sách về đầu. Nếu giữ state cũ
+            // (đang ở dòng ~120), list mới 20 dòng bị cuộn tới cuối, Pager tải liền trang 2, 3 và
+            // dòng lỗi hiện ra trước khi kịp cuộn; tắt lại cũng không thấy word1 ở bước 5.
+            key(slow) {
+                SavedPagedList(items = items, onSpeak = { tts.speak(it) }, onDelete = vm::delete)
+            }
         } else {
             // Bản cũ: collect cả List từ observeAll(), để so sánh "trước / sau".
             val words by vm.allWords.collectAsState()
