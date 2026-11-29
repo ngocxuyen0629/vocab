@@ -77,7 +77,7 @@ fun AppNavigation(
             FlashcardScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
         }
         composable(Screen.Quiz.route) {
-            QuizScreen(viewModel(factory = factory { SavedViewModel(repository) }))
+            QuizScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
         }
         composable(Screen.Statistics.route) {
             // Chưa có màn hình thống kê thật, tạm hiển thị placeholder.
