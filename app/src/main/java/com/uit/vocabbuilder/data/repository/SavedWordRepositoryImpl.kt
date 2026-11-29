@@ -7,7 +7,9 @@ import com.uit.vocabbuilder.data.local.mapper.toSavedWord
 import com.uit.vocabbuilder.data.local.mapper.toWordDetail
 import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.Word
+import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordDetail
+import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -49,4 +51,58 @@ class SavedWordRepositoryImpl(
 
     override suspend fun setFavorite(text: String, favorite: Boolean): Boolean =
         logger.guard("set favorite failed", false) { dao.setFavorite(normalizeWord(text), favorite) > 0 }
+
+    override fun search(query: String, filter: WordFilter): Flow<List<Word>> {
+        val key = escapeLike(normalizeWord(query))
+        val (favoriteOnly, known) = filter.toColumns()
+        return dao.search(contains = "%$key%", prefix = "$key%", favoriteOnly = favoriteOnly, known = known)
+            .map { rows -> rows.map { it.toDomain() } }
+            .catch { logger.log("search saved words failed", it); emit(emptyList()) }
+    }
+
+    override val counts: Flow<WordCounts> = dao.observeCounts()
+        .map { WordCounts(total = it.total, known = it.known, favorite = it.favorite) }
+        .catch { logger.log("observe word counts failed", it); emit(WordCounts()) }
+
+    override suspend fun update(text: String, definition: String, example: String?): Boolean {
+        val newDefinition = definition.trim()
+        if (newDefinition.isEmpty()) return false
+        val newExample = example?.trim()?.takeIf { it.isNotEmpty() }
+        return logger.guard("update word failed", false) {
+            dao.updateContent(normalizeWord(text), newDefinition, newExample) > 0
+        }
+    }
+
+    override suspend fun setKnown(text: String, known: Boolean): Boolean =
+        logger.guard("set known failed", false) { dao.setKnown(normalizeWord(text), known) > 0 }
+
+    override fun isFavorite(text: String): Flow<Boolean> = dao.observeFavorite(normalizeWord(text))
+        .catch { logger.log("observe isFavorite failed", it); emit(false) }
+
+    override suspend fun studyWords(filter: WordFilter, limit: Int): List<Word> {
+        if (limit <= 0) return emptyList()
+        val (favoriteOnly, known) = filter.toColumns()
+        return logger.guard("load study words failed", emptyList()) {
+            dao.random(favoriteOnly, known, limit).map { it.toDomain() }
+        }
+    }
+
+    override suspend fun distractors(text: String, count: Int): List<String> {
+        if (count <= 0) return emptyList()
+        return logger.guard("load distractors failed", emptyList()) {
+            dao.randomDefinitionsExcept(normalizeWord(text), count)
+        }
+    }
 }
+
+/** Cột lọc tương ứng: (chỉ yêu thích, isKnown cần khớp hoặc null nếu không lọc). */
+private fun WordFilter.toColumns(): Pair<Boolean, Boolean?> = when (this) {
+    WordFilter.ALL -> false to null
+    WordFilter.LEARNING -> false to false
+    WordFilter.KNOWN -> false to true
+    WordFilter.FAVORITE -> true to null
+}
+
+/** Escape ký tự đặc biệt của LIKE để người dùng gõ "%" hay "_" được tìm đúng nghĩa đen. */
+private fun escapeLike(text: String): String =
+    text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

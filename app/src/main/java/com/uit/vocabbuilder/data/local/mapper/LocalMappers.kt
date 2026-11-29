@@ -25,6 +25,7 @@ fun SavedWord.toDomain(): Word = Word(
     definition = definition,
     example = example,
     isFavorite = isFavorite,
+    isKnown = isKnown,
 )
 
 /**

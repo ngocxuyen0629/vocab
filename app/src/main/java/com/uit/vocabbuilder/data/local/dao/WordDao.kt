@@ -35,6 +35,53 @@ interface WordDao {
     @Query("UPDATE saved_words SET isFavorite = :favorite WHERE word = :word")
     suspend fun setFavorite(word: String, favorite: Boolean): Int
 
+    /**
+     * Tìm theo từ và lọc trong một câu truy vấn. [contains]/[prefix] là mẫu LIKE đã escape bằng '\'.
+     * [favoriteOnly] = true chỉ lấy từ yêu thích; [known] = null là không lọc theo trạng thái học.
+     */
+    @Query(
+        "SELECT * FROM saved_words " +
+            "WHERE word LIKE :contains ESCAPE '\\' " +
+            "AND (:favoriteOnly = 0 OR isFavorite = 1) " +
+            "AND (:known IS NULL OR isKnown = :known) " +
+            "ORDER BY CASE WHEN word LIKE :prefix ESCAPE '\\' THEN 0 ELSE 1 END, createdAt DESC",
+    )
+    fun search(contains: String, prefix: String, favoriteOnly: Boolean, known: Boolean?): Flow<List<SavedWord>>
+
+    @Query(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(isKnown), 0) AS known, " +
+            "COALESCE(SUM(isFavorite), 0) AS favorite FROM saved_words",
+    )
+    fun observeCounts(): Flow<WordCountsRow>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM saved_words WHERE word = :word AND isFavorite = 1)")
+    fun observeFavorite(word: String): Flow<Boolean>
+
+    /** Trả về số dòng đã cập nhật (0 nếu từ chưa được lưu). */
+    @Query("UPDATE saved_words SET definition = :definition, example = :example WHERE word = :word")
+    suspend fun updateContent(word: String, definition: String, example: String?): Int
+
+    /** Trả về số dòng đã cập nhật (0 nếu từ chưa được lưu). */
+    @Query("UPDATE saved_words SET isKnown = :known WHERE word = :word")
+    suspend fun setKnown(word: String, known: Boolean): Int
+
+    /** Ngẫu nhiên tối đa [limit] từ, cùng ý nghĩa [favoriteOnly]/[known] như [search]. */
+    @Query(
+        "SELECT * FROM saved_words " +
+            "WHERE (:favoriteOnly = 0 OR isFavorite = 1) AND (:known IS NULL OR isKnown = :known) " +
+            "ORDER BY RANDOM() LIMIT :limit",
+    )
+    suspend fun random(favoriteOnly: Boolean, known: Boolean?, limit: Int): List<SavedWord>
+
+    /** Định nghĩa ngẫu nhiên, không trùng nhau, của các từ khác [word] và khác định nghĩa của [word]. */
+    @Query(
+        "SELECT definition FROM saved_words " +
+            "WHERE word != :word AND definition NOT IN " +
+            "(SELECT definition FROM saved_words WHERE word = :word) " +
+            "GROUP BY definition ORDER BY RANDOM() LIMIT :count",
+    )
+    suspend fun randomDefinitionsExcept(word: String, count: Int): List<String>
+
     // Hai hàm dưới chỉ để WordRepository cũ chạy tiếp cho tới khi UI chuyển sang SavedWordRepository.
     @Query("SELECT COUNT(*) > 0 FROM saved_words WHERE word = :word")
     suspend fun exists(word: String): Boolean

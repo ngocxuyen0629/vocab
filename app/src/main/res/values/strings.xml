@@ -46,4 +46,51 @@
     <string name="message_removed">Đã bỏ lưu “%1$s”</string>
     <string name="message_save_failed">Không lưu được từ, vui lòng thử lại</string>
     <string name="message_remove_failed">Không bỏ lưu được từ, vui lòng thử lại</string>
+    <string name="message_favorite_failed">Không đổi được yêu thích, vui lòng thử lại</string>
+
+    <string name="favorite_add">Thêm %1$s vào yêu thích</string>
+    <string name="favorite_remove">Bỏ %1$s khỏi yêu thích</string>
+
+    <!-- Search history -->
+    <string name="history_title">Tra gần đây</string>
+    <string name="history_clear">Xóa tất cả</string>
+    <string name="history_delete">Xóa %1$s khỏi lịch sử</string>
+    <string name="history_clear_title">Xóa lịch sử tra?</string>
+    <string name="history_clear_body">Toàn bộ lịch sử tra từ sẽ bị xóa. Từ đã lưu không bị ảnh hưởng.</string>
+
+    <!-- Saved words (sổ từ) -->
+    <string name="saved_title">Sổ từ vựng</string>
+    <string name="saved_count">%1$d từ</string>
+    <string name="saved_search_hint">Tìm trong sổ từ</string>
+    <string name="filter_all">Tất cả (%1$d)</string>
+    <string name="filter_learning">Chưa nhớ (%1$d)</string>
+    <string name="filter_known">Đã biết (%1$d)</string>
+    <string name="filter_favorite">Yêu thích (%1$d)</string>
+    <string name="saved_known">Đã biết</string>
+    <string name="saved_speak">Phát âm %1$s</string>
+    <string name="saved_edit">Sửa %1$s</string>
+    <string name="saved_delete">Xóa %1$s</string>
+    <string name="saved_empty_title">Sổ từ đang trống</string>
+    <string name="saved_empty_body">Tra một từ rồi bấm “Lưu từ” để thêm vào đây.</string>
+    <string name="saved_no_match_title">Không có từ phù hợp</string>
+    <string name="saved_no_match_query">Không có từ nào chứa “%1$s” trong mục đang chọn.</string>
+    <string name="saved_no_match_filter">Chưa có từ nào trong mục này.</string>
+    <string name="saved_clear_filters">Xem tất cả</string>
+
+    <string name="edit_title">Sửa “%1$s”</string>
+    <string name="edit_definition">Nghĩa</string>
+    <string name="edit_definition_required">Nghĩa không được để trống</string>
+    <string name="edit_example">Ví dụ (không bắt buộc)</string>
+    <string name="edit_save">Lưu</string>
+    <string name="dialog_cancel">Hủy</string>
+
+    <string name="delete_title">Xóa “%1$s”?</string>
+    <string name="delete_body">Từ này và đánh dấu yêu thích / đã biết sẽ bị xóa khỏi sổ từ.</string>
+    <string name="delete_confirm">Xóa</string>
+
+    <string name="saved_message_deleted">Đã xóa “%1$s”</string>
+    <string name="saved_message_delete_failed">Không xóa được “%1$s”, vui lòng thử lại</string>
+    <string name="saved_message_updated">Đã cập nhật “%1$s”</string>
+    <string name="saved_message_update_failed">Không cập nhật được “%1$s”, vui lòng thử lại</string>
+    <string name="saved_message_change_failed">Không đổi được trạng thái của “%1$s”, vui lòng thử lại</string>
 </resources>
