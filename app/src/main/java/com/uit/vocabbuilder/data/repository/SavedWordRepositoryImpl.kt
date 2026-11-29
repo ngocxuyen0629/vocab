@@ -4,6 +4,7 @@ import com.uit.vocabbuilder.data.local.dao.WordDao
 import com.uit.vocabbuilder.data.local.mapper.normalizeWord
 import com.uit.vocabbuilder.data.local.mapper.toDomain
 import com.uit.vocabbuilder.data.local.mapper.toSavedWord
+import com.uit.vocabbuilder.data.local.mapper.toWordDetail
 import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordDetail
@@ -28,6 +29,9 @@ class SavedWordRepositoryImpl(
 
     override fun isSaved(text: String): Flow<Boolean> = dao.observeExists(normalizeWord(text))
         .catch { logger.log("observe isSaved failed", it); emit(false) }
+
+    override suspend fun findSaved(text: String): WordDetail? =
+        logger.guard("get saved word failed", null) { dao.getByWord(normalizeWord(text))?.toWordDetail() }
 
     override suspend fun save(detail: WordDetail): SaveResult {
         val entity = detail.toSavedWord(createdAt = clock.now()) ?: return SaveResult.Failed

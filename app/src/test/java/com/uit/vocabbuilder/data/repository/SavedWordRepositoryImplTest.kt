@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -155,5 +156,31 @@ class SavedWordRepositoryImplTest {
         assertFalse(repo.delete("cat"))
         assertFalse(repo.setFavorite("cat", true))
         assertEquals(3, logger.errors.size)
+    }
+
+    @Test
+    fun findSaved_findsNormalizedWord() = runTest {
+        repo.save(detail("Hello", meaning("noun", "a greeting")))
+
+        val found = repo.findSaved(" Hello ")
+
+        assertEquals("hello", found?.text)
+        assertEquals("a greeting", found?.meanings?.single()?.definitions?.single()?.text)
+    }
+
+    @Test
+    fun findSaved_returnsNullWhenNotSaved() = runTest {
+        assertNull(repo.findSaved("nope"))
+    }
+
+    @Test
+    fun findSaved_returnsNullWhenDatabaseFails() = runTest {
+        val broken = object : WordDao by db.wordDao() {
+            override suspend fun getByWord(word: String): SavedWord? = throw SQLiteException("disk full")
+        }
+        val repo = SavedWordRepositoryImpl(broken, clock, logger)
+
+        assertNull(repo.findSaved("cat"))
+        assertEquals(1, logger.errors.size)
     }
 }

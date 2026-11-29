@@ -5,6 +5,8 @@ import com.uit.vocabbuilder.data.local.entity.QuizSessionEntity
 import com.uit.vocabbuilder.data.local.entity.QuizSessionWithAnswers
 import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.data.local.entity.SearchHistoryEntity
+import com.uit.vocabbuilder.domain.model.Definition
+import com.uit.vocabbuilder.domain.model.Meaning
 import com.uit.vocabbuilder.domain.model.QuizAnswer
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.domain.model.QuizSession
@@ -43,6 +45,13 @@ fun WordDetail.toSavedWord(createdAt: Long): SavedWord? {
         createdAt = createdAt,
     )
 }
+
+/** Từ đã lưu chỉ có một nghĩa và một định nghĩa. */
+fun SavedWord.toWordDetail(): WordDetail = WordDetail(
+    text = word,
+    phonetic = phonetic,
+    meanings = listOf(Meaning(partOfSpeech, listOf(Definition(definition, example)))),
+)
 
 fun SearchHistoryEntity.toDomain(): SearchRecord = SearchRecord(text = word, searchedAt = searchedAt)
 
