@@ -36,14 +36,15 @@ class DictionaryFixturesTest {
     fun `run - word with many meanings has no blank definition`() {
         val detail = parse("run.json").toWordDetail()!!
         assertEquals("run", detail.text)
-        assertTrue(detail.meanings.size >= 4)
+        // Nhóm từ loại lặp (verb) được giữ nguyên, không gộp.
+        assertEquals(listOf("verb", "noun", "verb", "adjective"), detail.meanings.map { it.partOfSpeech })
         assertTrue(detail.meanings.flatMap { it.definitions }.all { it.text.isNotBlank() })
     }
 
     @Test
-    fun `not found body is an object, not a list - status code must be checked first`() {
-        // Với 404 API trả một object {"title", "message", "resolution"}; parse như list sẽ lỗi,
-        // nên DictionaryRepositoryImpl phải bắt HttpException 404 trước khi đến bước parse.
+    fun `documents that the 404 body is an object, not a list`() {
+        // Chỉ ghi lại dạng body. Retrofit ném HttpException trước khi converter đọc body 404,
+        // nên test này không đi qua code app; việc 404 -> NotFound do DictionaryRepositoryImplTest kiểm tra.
         assertNotNull(read("not-found.json"))
         try {
             parse("not-found.json")

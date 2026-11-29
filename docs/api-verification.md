@@ -17,7 +17,7 @@ Phản hồi thật nằm ở `app/src/test/resources/dictionary/` và được 
 
 - Trường `phonetic` ở cấp ngoài có thể không có (`hello`). Phiên âm nằm trong `phonetics[].text`, và phần tử đầu tiên có thể thiếu `text` (chỉ có `audio`). Mapper lấy phần tử đầu tiên có `text`.
 - `phonetics[].audio` có thể là chuỗi rỗng. App **không dùng** file audio của API mà phát âm bằng Android `TextToSpeech`, nên không phụ thuộc mạng khi phát âm.
-- Cùng một từ loại có thể xuất hiện ở nhiều nhóm nghĩa (`run` có hai nhóm `verb`). Mapper gộp các entry và loại định nghĩa trống.
+- Cùng một từ loại có thể xuất hiện ở nhiều nhóm nghĩa (`run` có hai nhóm `verb`). `toWordDetail` chỉ nối các nhóm nghĩa của mọi entry và loại định nghĩa trống, không gộp theo từ loại: `run` ra `verb, noun, verb, adjective` (hai mục verb trên màn Chi tiết).
 - Với 404, body không parse được thành mảng (có test). Vì vậy `DictionaryRepositoryImpl` bắt `HttpException` 404 trước bước parse và trả `LookupError.NotFound`.
 
 ## 2. Xử lý lỗi trong code
@@ -34,15 +34,15 @@ Phản hồi thật nằm ở `app/src/test/resources/dictionary/` và được 
 
 Timeout cấu hình trong `VocabApp`: connect 10 giây, read 15 giây, toàn bộ cuộc gọi 20 giây.
 
-Khi `WordDetailViewModel` nhận lỗi khác `NotFound` mà từ đã lưu trong Room, màn Chi tiết hiện bản đã lưu (xem PR #36).
+Hiện bản đã lưu khi offline **chưa có trên nhánh này**: `WordDetailViewModel` đổi mọi `Failed` thành `LookupState.Error`. Phần đó nằm ở PR #36 (đang mở), cần merge #36 rồi rebase; trước đó các mục offline dưới đây chưa áp dụng.
 
 ## 3. Kiểm thử
 
 | Nội dung | Test | Cách chạy |
 |---|---|---|
 | Từ hợp lệ, không tồn tại (rỗng/404), offline (`IOException`), timeout, JSON hỏng, hủy coroutine | `DictionaryRepositoryImplTest` | tự động |
-| Mapper trên phản hồi thật (`hello`, `run`, body 404) | `DictionaryFixturesTest` | tự động |
-| Chi tiết từ: tải, lỗi, thử lại, lưu/bỏ lưu, dữ liệu local khi offline | `WordDetailViewModelTest` | tự động |
+| Mapper trên phản hồi thật (`hello`, `run`) và dạng body 404 (chỉ để ghi lại, không đi qua code app) | `DictionaryFixturesTest` | tự động |
+| Chi tiết từ: tải, lỗi, thử lại, lưu/bỏ lưu (dữ liệu local khi offline: chờ PR #36) | `WordDetailViewModelTest` | tự động |
 | `TtsManager`: từ chờ khi engine chưa sẵn sàng, engine lỗi, shutdown, phục hồi khi có giọng en-US | `TtsManagerTest` | tự động (Robolectric) |
 | Phát âm thật trên máy | checklist dưới | thủ công |
 
@@ -58,7 +58,7 @@ Unit test chỉ kiểm tra logic gọi `TextToSpeech`, không nghe được âm 
 - [ ] Lần bấm đầu ngay sau khi mở app (engine còn đang khởi tạo) vẫn đọc được
 - [ ] Máy chưa cài giọng tiếng Anh: app không crash
 - [ ] Tắt mạng: tra từ mới báo lỗi mạng và có nút thử lại
-- [ ] Tắt mạng: mở từ đã lưu từ danh sách vẫn hiện dữ liệu local
+- [ ] Tắt mạng: mở từ đã lưu từ danh sách vẫn hiện dữ liệu local (chỉ sau khi merge #36)
 - [ ] Từ không tồn tại (ví dụ `asdfghjkl`): hiện thông báo không tìm thấy
 
 ## 4. Báo cáo kỹ thuật
