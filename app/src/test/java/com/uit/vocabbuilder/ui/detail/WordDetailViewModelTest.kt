@@ -138,6 +138,38 @@ class WordDetailViewModelTest {
     }
 
     @Test
+    fun `network error shows saved word from local data`() = runTest(dispatcher) {
+        val vm = WordDetailViewModel(
+            "hello",
+            FakeDictionary { LookupResult.Failed(LookupError.Network) },
+            FakeSaved(initial = setOf("hello"), local = mapOf("hello" to hello)),
+        )
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(LookupState.Success(hello), vm.state.value.lookup)
+    }
+
+    @Test
+    fun `network error with unsaved word still shows error`() = runTest(dispatcher) {
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Failed(LookupError.Network) }, FakeSaved())
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(LookupState.Error(LookupError.Network), vm.state.value.lookup)
+    }
+
+    @Test
+    fun `not found is not replaced by local data`() = runTest(dispatcher) {
+        val vm = WordDetailViewModel(
+            "hello",
+            FakeDictionary { LookupResult.Failed(LookupError.NotFound) },
+            FakeSaved(initial = setOf("hello"), local = mapOf("hello" to hello)),
+        )
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(LookupState.Error(LookupError.NotFound), vm.state.value.lookup)
+    }
+
+    @Test
     fun `toggle before lookup finishes does nothing`() = runTest(dispatcher) {
         val saved = FakeSaved()
         val vm = WordDetailViewModel("hello", FakeDictionary { CompletableDeferred<LookupResult>().await() }, saved)
@@ -155,6 +187,7 @@ private class FakeDictionary(private val block: suspend (String) -> LookupResult
 private class FakeSaved(
     initial: Set<String> = emptySet(),
     private val saveResult: SaveResult = SaveResult.Saved,
+    private val local: Map<String, WordDetail> = emptyMap(),
 ) : SavedWordRepository {
     private val keys = MutableStateFlow(initial)
     var saveCalls = 0
@@ -164,7 +197,7 @@ private class FakeSaved(
 
     override fun isSaved(text: String) = keys.map { text.trim().lowercase() in it }
 
-    override suspend fun findSaved(text: String): WordDetail? = null
+    override suspend fun findSaved(text: String): WordDetail? = local[text.trim().lowercase()]
 
     override suspend fun save(detail: WordDetail): SaveResult {
         saveCalls++

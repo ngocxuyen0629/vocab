@@ -79,10 +79,21 @@ class WordDetailViewModel(
                     savedKey.value = result.detail.text
                     LookupState.Success(result.detail)
                 }
-                is LookupResult.Failed -> LookupState.Error(result.error)
+                is LookupResult.Failed -> offlineFallback(result.error)
             }
             content.update { it.copy(lookup = lookup) }
         }
+    }
+
+    /**
+     * Lỗi mạng/máy chủ mà từ đã lưu trong Room thì hiện dữ liệu local thay vì báo lỗi.
+     * "Không tìm thấy" giữ nguyên: API đã xác nhận từ này không có.
+     */
+    private suspend fun offlineFallback(error: LookupError): LookupState {
+        if (error == LookupError.NotFound) return LookupState.Error(error)
+        val saved = savedWords.findSaved(query) ?: return LookupState.Error(error)
+        savedKey.value = saved.text
+        return LookupState.Success(saved)
     }
 
     /** Lưu nếu chưa lưu, bỏ lưu nếu đã lưu. */
