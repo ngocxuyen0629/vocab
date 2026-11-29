@@ -19,6 +19,10 @@ interface WordDao {
     @Query("SELECT EXISTS(SELECT 1 FROM saved_words WHERE word = :word)")
     fun observeExists(word: String): Flow<Boolean>
 
+    /** Null nếu từ chưa được lưu. */
+    @Query("SELECT * FROM saved_words WHERE word = :word")
+    suspend fun getByWord(word: String): SavedWord?
+
     /** Trả về id dòng mới, hoặc -1 nếu từ đã tồn tại. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(word: SavedWord): Long

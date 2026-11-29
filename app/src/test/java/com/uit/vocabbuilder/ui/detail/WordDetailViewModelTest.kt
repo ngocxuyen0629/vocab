@@ -164,6 +164,8 @@ private class FakeSaved(
 
     override fun isSaved(text: String) = keys.map { text.trim().lowercase() in it }
 
+    override suspend fun findSaved(text: String): WordDetail? = null
+
     override suspend fun save(detail: WordDetail): SaveResult {
         saveCalls++
         if (saveResult == SaveResult.Saved) keys.value += detail.text.trim().lowercase()

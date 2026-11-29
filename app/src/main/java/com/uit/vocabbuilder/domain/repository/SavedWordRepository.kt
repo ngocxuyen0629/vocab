@@ -9,6 +9,9 @@ interface SavedWordRepository {
     val savedWords: Flow<List<Word>>
     fun isSaved(text: String): Flow<Boolean>
 
+    /** Từ đã lưu dưới dạng chi tiết (một nghĩa), dùng khi offline; null nếu chưa lưu hoặc lỗi DB. */
+    suspend fun findSaved(text: String): WordDetail?
+
     /** Lưu định nghĩa đầu tiên của nghĩa đầu tiên có định nghĩa; không có thì trả Failed. */
     suspend fun save(detail: WordDetail): SaveResult
 
