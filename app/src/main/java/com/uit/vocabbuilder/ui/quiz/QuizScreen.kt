@@ -12,6 +12,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.uit.vocabbuilder.data.local.entity.SavedWord
+import com.uit.vocabbuilder.tts.TtsManager
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 private data class Question(val word: SavedWord, val options: List<String>)
@@ -34,13 +36,13 @@ private fun buildQuiz(words: List<SavedWord>): List<Question> =
     }
 
 @Composable
-fun QuizScreen(vm: SavedViewModel) {
+fun QuizScreen(vm: SavedViewModel, tts: TtsManager) {
     val words by vm.words.collectAsState()
-    QuizScreenContent(words = words)
+    QuizScreenContent(words = words, onSpeak = { tts.speak(it) })
 }
 
 @Composable
-fun QuizScreenContent(words: List<SavedWord>) {
+fun QuizScreenContent(words: List<SavedWord>, onSpeak: (String) -> Unit = {}) {
     if (words.size < 2) {
         Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Cần lưu ít nhất 2 từ để làm trắc nghiệm.") }
         return
@@ -64,6 +66,7 @@ fun QuizScreenContent(words: List<SavedWord>) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Câu ${index + 1}/${questions.size}")
         Text("Nghĩa của \"${q.word.word}\" là gì?", style = MaterialTheme.typography.titleLarge)
+        TextButton(onClick = { onSpeak(q.word.word) }) { Text("Phát âm") }
         val answered = picked != null
         q.options.forEach { opt ->
             val colors = when {
