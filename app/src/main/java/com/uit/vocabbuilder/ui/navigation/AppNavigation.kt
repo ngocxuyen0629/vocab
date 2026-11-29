@@ -66,8 +66,12 @@ fun AppNavigation(
                 onBack = { if (entry.isResumed()) navController.popBackStack() },
             )
         }
-        composable(Screen.Saved.route) {
-            SavedScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
+        composable(Screen.Saved.route) { entry ->
+            SavedScreen(
+                vm = viewModel(factory = factory { SavedViewModel(repository) }),
+                tts = tts,
+                onOpenWord = { word -> if (entry.isResumed()) navController.navigate(Routes.wordDetail(word)) },
+            )
         }
         composable(Screen.Flashcard.route) {
             FlashcardScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)

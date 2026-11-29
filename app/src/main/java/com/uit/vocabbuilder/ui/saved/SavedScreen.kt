@@ -24,12 +24,13 @@ import com.uit.vocabbuilder.tts.TtsManager
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
-fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
+fun SavedScreen(vm: SavedViewModel, tts: TtsManager, onOpenWord: (String) -> Unit) {
     val words by vm.words.collectAsState()
     SavedScreenContent(
         words = words,
         onSpeak = { tts.speak(it) },
-        onDelete = { vm.delete(it) }
+        onDelete = { vm.delete(it) },
+        onOpenWord = onOpenWord,
     )
 }
 
@@ -37,7 +38,8 @@ fun SavedScreen(vm: SavedViewModel, tts: TtsManager) {
 fun SavedScreenContent(
     words: List<SavedWord>,
     onSpeak: (String) -> Unit,
-    onDelete: (SavedWord) -> Unit
+    onDelete: (SavedWord) -> Unit,
+    onOpenWord: (String) -> Unit = {},
 ) {
     if (words.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Chưa có từ nào được lưu.") }
@@ -45,7 +47,7 @@ fun SavedScreenContent(
     }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(words, key = { it.id }) { w ->
-            Card(Modifier.fillMaxWidth()) {
+            Card(onClick = { onOpenWord(w.word) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(w.word, style = MaterialTheme.typography.titleLarge)
                     Text(w.definition)
