@@ -27,20 +27,26 @@ fun BottomNavigationBar(
         Screen.entries.forEach { screen ->
             NavigationBarItem(
                 selected = currentRoute == screen.route,
-                onClick = {
-                    navController.navigate(screen.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onClick = { navController.navigateToTab(screen.route) },
                 // Icon chỉ mang tính trang trí, label bên dưới đã mô tả tab cho TalkBack.
                 icon = { Icon(imageVector = screen.icon, contentDescription = null) },
                 label = { Text(text = stringResource(screen.titleRes)) }
             )
         }
+    }
+}
+
+/**
+ * Chuyển sang một tab chính như khi bấm trên thanh điều hướng: giữ trạng thái từng tab và không
+ * chồng nhiều bản của cùng một tab. Dùng chung cho các nút trong màn (vd. Sổ từ -> Thẻ lật).
+ */
+fun NavController.navigateToTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

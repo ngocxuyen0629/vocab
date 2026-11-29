@@ -74,10 +74,17 @@ fun AppNavigation(
             )
         }
         composable(Screen.Saved.route) { entry ->
+            // Chỉ chuyển tab khi màn đang hiện, giống chỗ mở Chi tiết (bấm nhanh 2 lần không chồng màn).
+            fun goTo(route: String) {
+                if (entry.isResumed()) navController.navigateToTab(route)
+            }
             SavedScreen(
                 vm = viewModel(factory = factory { SavedWordsViewModel(savedWordRepository) }),
                 speaker = tts,
                 onOpenWord = { word -> if (entry.isResumed()) navController.navigate(Routes.wordDetail(word)) },
+                onStudyFlashcard = { goTo(Screen.Flashcard.route) },
+                onStudyQuiz = { goTo(Screen.Quiz.route) },
+                onSearchWords = { goTo(Screen.Search.route) },
             )
         }
         composable(Screen.Flashcard.route) {
