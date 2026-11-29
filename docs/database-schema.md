@@ -1,4 +1,4 @@
-# Room schema (`vocab.db`, version 2)
+# Room schema (`vocab.db`, version 3)
 
 Thiết kế theo hợp đồng ở [architecture.md](architecture.md) mục 4. Schema đầy đủ của từng
 version do Room sinh ở `app/schemas/com.uit.vocabbuilder.data.local.database.AppDatabase/`.
@@ -14,6 +14,7 @@ erDiagram
         TEXT example
         TEXT audioUrl "để dành, không qua domain"
         INTEGER isFavorite "0/1, mặc định 0"
+        INTEGER isKnown "0/1, mặc định 0 (v3)"
         INTEGER createdAt
     }
     search_history {
@@ -59,8 +60,20 @@ erDiagram
   theo dõi `isSaved(text)`; Flow này tự phát giá trị mới sau `save`/`delete`.
 - **Yêu thích** là cột `isFavorite` của `saved_words`: chỉ từ đã lưu mới đánh dấu được
   (`setFavorite` trả `false` nếu chưa lưu), và bỏ lưu là mất luôn đánh dấu.
+- **Đã biết / chưa nhớ** (v3, #11) là cột `isKnown` của `saved_words`, cùng quy tắc với yêu thích
+  (`setKnown` trả `false` nếu chưa lưu). Từ mới lưu và từ có trước v3 đều là "chưa nhớ".
+- **Tìm kiếm và lọc** (#11) là một câu truy vấn (`WordDao.search`): `word LIKE '%q%' ESCAPE '\'` cộng điều kiện
+  lọc `isFavorite` / `isKnown`, sắp từ bắt đầu bằng `q` lên trước rồi `createdAt DESC`. Repository chuẩn hóa `q`
+  và escape `%`, `_`, `\`. `WordDao.observeCounts` đếm tổng / đã biết / yêu thích cho chip lọc.
+- **Sửa từ** (#11): `WordDao.updateContent` chỉ đổi `definition` và `example`, không đổi `word`, nên không thể
+  đụng unique index. Nghĩa trống bị từ chối trong repository.
+- **Truy vấn cho Flashcard/Quiz** (#12): `WordDao.random` (`ORDER BY RANDOM() LIMIT n`, cùng bộ lọc) và
+  `WordDao.randomDefinitionsExcept` (định nghĩa của từ khác, `GROUP BY definition` để không trùng, loại cả
+  định nghĩa bằng với nghĩa đúng).
 - **Lịch sử tra**: `word` là khóa chính nên tra lại chỉ cập nhật `searchedAt` (dùng `@Upsert`, không đổi id).
-  Mỗi lần ghi giữ tối đa 200 dòng mới nhất (`SearchHistoryRepositoryImpl.MAX_ENTRIES`).
+  Mỗi lần ghi giữ tối đa 200 dòng mới nhất (`SearchHistoryRepositoryImpl.MAX_ENTRIES`); màn Tra từ hiện 20 dòng
+  (`SearchViewModel.HISTORY_LIMIT`). Lịch sử được ghi ở `WordDetailViewModel` khi tra **thành công**, bằng
+  `WordDetail.text`; mở lại từ lịch sử hay từ danh sách đã lưu cũng là một lần tra nên được đưa lên đầu.
 - **Phiên quiz** chỉ được ghi khi làm xong, phiên và câu trả lời trong một transaction (`QuizDao.insertSessionWithAnswers`).
   Repository tự tính `isCorrect`, `totalQuestions`, `correctCount` và `position` theo thứ tự gửi lên.
 - `quiz_answers` lưu sẵn `word` và `correctAnswer`, không có khóa ngoại tới `saved_words`, nên xóa từ
@@ -74,6 +87,7 @@ erDiagram
   thì phải thêm `retryWhen` theo quy trình đổi hợp đồng.
 - **Migration v1 → v2** gộp các từ trùng khác hoa thường (giữ dòng lưu sớm nhất) rồi đổi `word` về
   `lower(trim(word))`. `lower()` của SQLite chỉ đổi chữ ASCII, đủ cho từ tiếng Anh.
+- **Migration v2 → v3** chỉ thêm cột `isKnown INTEGER NOT NULL DEFAULT 0`; dữ liệu cũ giữ nguyên.
 
 ## Đổi schema
 
