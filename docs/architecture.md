@@ -15,9 +15,9 @@ Hai việc khác nhau, theo issue #4 (S1), #12 (S3), #15 (S4):
 |-----------|:------------------------:|--------------------------------|
 | Tra từ qua Free Dictionary API | S1 | Đã có bản cơ bản; hoàn thiện ở S2 (#6, #7) |
 | Phát âm bằng `TextToSpeech` | S1 (`Speaker`) | Đã có bản cơ bản; hoàn thiện ở S2 (#7) |
-| Lưu / xóa từ, xem danh sách (Room) | S1 | Đã có bản cơ bản; hoàn thiện ở S2 (#8), S3 (#11) |
-| Đánh dấu yêu thích | S1 | Chưa làm; thuộc S3 (#12) |
-| Lịch sử tra từ | S1 | Chưa làm; thuộc S3 (#12) |
+| Lưu / sửa / xóa từ, tìm kiếm, lọc (Room) | S1, bổ sung S3 | Đã làm ở S3 (#11) |
+| Đánh dấu yêu thích, trạng thái đã biết / chưa nhớ | S1, bổ sung S3 | Đã làm ở S3 (#11, #12) |
+| Lịch sử tra từ | S1 | Đã làm ở S3 (#12) |
 | Thẻ lật (flashcard) | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#16) |
 | Trắc nghiệm từ danh sách đã lưu | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#17) |
 | Lưu phiên quiz, kết quả, thống kê | S1 | Chưa làm; thuộc S4 (#15, #18) |
@@ -92,7 +92,13 @@ data class Word(                             // từ đã lưu: đúng MỘT ngh
     val text: String, val phonetic: String?, val partOfSpeech: String?,
     val definition: String, val example: String?,
     val isFavorite: Boolean = false,
+    val isKnown: Boolean = false,            // S3 (#11): "đã biết"; false là "chưa nhớ"
 )
+
+enum class WordFilter { ALL, LEARNING, KNOWN, FAVORITE }      // S3 (#11): LEARNING = chưa nhớ
+data class WordCounts(val total: Int, val known: Int, val favorite: Int) {   // learning = total - known
+    fun of(filter: WordFilter): Int
+}
 
 data class WordDetail(                       // kết quả tra từ: nhiều nghĩa
     val text: String, val phonetic: String?, val meanings: List<Meaning>,
@@ -170,6 +176,17 @@ interface SavedWordRepository {                          // TV2
 
     val favoriteWords: Flow<List<Word>>                  // S3 (#12)
     suspend fun setFavorite(text: String, favorite: Boolean): Boolean   // false nếu từ chưa được lưu
+    fun isFavorite(text: String): Flow<Boolean>          // S3 (#12): nút yêu thích ở màn Chi tiết
+
+    // S3 (#11): tìm kiếm, lọc, sửa
+    fun search(query: String = "", filter: WordFilter = WordFilter.ALL): Flow<List<Word>>
+    val counts: Flow<WordCounts>
+    suspend fun update(text: String, definition: String, example: String?): Boolean  // false nếu chưa lưu / nghĩa trống
+    suspend fun setKnown(text: String, known: Boolean): Boolean         // false nếu từ chưa được lưu
+
+    // S3 (#12): truy vấn cho Flashcard/Quiz (suspend, ảnh chụp một lần cho mỗi lượt học)
+    suspend fun studyWords(filter: WordFilter = WordFilter.ALL, limit: Int = 20): List<Word>   // ngẫu nhiên
+    suspend fun distractors(text: String, count: Int = 3): List<String>   // đáp án sai: nghĩa của từ khác, không trùng
 }
 
 interface SearchHistoryRepository {                      // TV2
@@ -197,6 +214,16 @@ chuẩn hóa `trim().lowercase()` như từ đã lưu, nên "Apple" và "apple" 
 Repository tự tính `isCorrect` (so `chosenAnswer` với `correctAnswer`), `totalQuestions` và `correctCount` từ `answers`,
 nên số liệu không thể lệch với câu trả lời. Repository lưu `position` theo thứ tự gửi lên và trả `answers` sắp theo `position`.
 `answers` rỗng thì trả `SaveQuizResult.Failed` (không tạo phiên rỗng).
+
+**Tìm kiếm và lọc (S3, #11):** `search` tìm `query` (đã chuẩn hóa như khóa) **ở bất kỳ vị trí nào trong từ**,
+từ bắt đầu bằng `query` đứng trước, rồi mới nhất trước. Ký tự `%` và `_` được tìm đúng nghĩa đen. `query` rỗng là
+tất cả. `update` chỉ sửa nghĩa và ví dụ: khóa `text` không đổi nên không thể tạo từ trùng; muốn "đổi chữ" thì xóa
+rồi tra lưu lại. Màn Đã lưu phân biệt hai trạng thái rỗng: sổ trống (`counts.total == 0`, gợi ý đi tra từ) và
+không có từ khớp (gợi ý xóa bộ lọc).
+
+**Truy vấn cho module học (S3, #12):** Flashcard/Quiz gọi `studyWords(filter, limit)` một lần khi bắt đầu lượt,
+không collect `Flow`, để thứ tự không bị xáo lại khi người dùng đánh dấu "đã biết" giữa chừng. Câu trắc nghiệm
+lấy đáp án sai bằng `distractors(text)`: có thể trả ít hơn `count` khi sổ từ ít, UI tự quyết số từ tối thiểu.
 
 **Thời gian:** repository không gọi `System.currentTimeMillis()` trực tiếp. Mọi thời điểm do repository tạo
 (`finishedAt`, `searchedAt`) lấy từ một `Clock` được tiêm vào constructor, để unit test điều khiển được giờ;

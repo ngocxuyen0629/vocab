@@ -8,6 +8,7 @@ import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
+import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ sealed interface LookupState {
     data class Error(val error: LookupError) : LookupState
 }
 
-/** Thông báo một lần (snackbar) sau khi bấm Lưu / Bỏ lưu. */
+/** Thông báo một lần (snackbar) sau khi bấm Lưu / Bỏ lưu / Yêu thích. */
 sealed interface DetailMessage {
     val word: String
 
@@ -35,12 +36,15 @@ sealed interface DetailMessage {
     data class Removed(override val word: String) : DetailMessage
     data class SaveFailed(override val word: String) : DetailMessage
     data class RemoveFailed(override val word: String) : DetailMessage
+    data class FavoriteFailed(override val word: String) : DetailMessage
 }
 
 data class WordDetailUiState(
     val query: String,
     val lookup: LookupState = LookupState.Loading,
     val isSaved: Boolean = false,
+    /** Chỉ có ý nghĩa khi [isSaved]; bỏ lưu là mất luôn đánh dấu. */
+    val isFavorite: Boolean = false,
     val saving: Boolean = false,
     val message: DetailMessage? = null,
 )
@@ -50,6 +54,7 @@ class WordDetailViewModel(
     private val query: String,
     private val dictionary: DictionaryRepository,
     private val savedWords: SavedWordRepository,
+    private val history: SearchHistoryRepository,
 ) : ViewModel() {
 
     private val content = MutableStateFlow(WordDetailUiState(query = query))
@@ -58,8 +63,13 @@ class WordDetailViewModel(
     private val savedKey = MutableStateFlow(query)
 
     val state: StateFlow<WordDetailUiState> =
-        combine(content, savedKey.flatMapLatest { savedWords.isSaved(it) }) { s, saved ->
-            s.copy(isSaved = saved)
+        combine(
+            content,
+            savedKey.flatMapLatest { key ->
+                combine(savedWords.isSaved(key), savedWords.isFavorite(key)) { saved, favorite -> saved to favorite }
+            },
+        ) { s, (saved, favorite) ->
+            s.copy(isSaved = saved, isFavorite = saved && favorite)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), content.value)
 
     private var lookupJob: Job? = null
@@ -74,7 +84,8 @@ class WordDetailViewModel(
         lookupJob?.cancel()
         lookupJob = viewModelScope.launch {
             content.update { it.copy(lookup = LookupState.Loading) }
-            val lookup = when (val result = dictionary.lookup(query)) {
+            val result = dictionary.lookup(query)
+            val lookup = when (result) {
                 is LookupResult.Found -> {
                     savedKey.value = result.detail.text
                     LookupState.Success(result.detail)
@@ -82,6 +93,9 @@ class WordDetailViewModel(
                 is LookupResult.Failed -> offlineFallback(result.error)
             }
             content.update { it.copy(lookup = lookup) }
+            // Chỉ ghi khi từ điển trả Found (không ghi bản offline lấy từ Room), sau khi đã hiện kết quả.
+            // Là việc phụ nên repository tự nuốt lỗi (architecture.md 4.2).
+            if (result is LookupResult.Found) history.record(result.detail.text)
         }
     }
 
@@ -117,6 +131,20 @@ class WordDetailViewModel(
                 }
             }
             content.update { it.copy(saving = false, message = message) }
+        }
+    }
+
+    /** Bật/tắt yêu thích; chỉ dùng được khi từ đã lưu. */
+    fun toggleFavorite() {
+        val detail = (content.value.lookup as? LookupState.Success)?.detail ?: return
+        val current = state.value
+        if (!current.isSaved || current.saving) return
+        content.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            val ok = savedWords.setFavorite(detail.text, !current.isFavorite)
+            content.update {
+                it.copy(saving = false, message = if (ok) it.message else DetailMessage.FavoriteFailed(detail.text))
+            }
         }
     }
 

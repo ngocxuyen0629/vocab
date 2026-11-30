@@ -65,6 +65,7 @@ class MigrationTest {
             assertEquals(listOf("apple", "english"), words.map { it.word })
             assertEquals("a fruit", words[0].definition)
             assertFalse(words.any { it.isFavorite })
+            assertFalse(words.any { it.isKnown })
 
             // Repository tìm được dòng cũ bằng khóa đã chuẩn hóa.
             val repo = SavedWordRepositoryImpl(db.wordDao())
@@ -76,5 +77,60 @@ class MigrationTest {
         } finally {
             db.close()
         }
+    }
+
+    /** DB đúng schema v2 (app/schemas/.../2.json) có từ yêu thích và lịch sử, mở bằng Room v3. */
+    @Test
+    fun migrate2To3_addsKnownFlagAndKeepsData() = runTest {
+        context.deleteDatabase(name)
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+            V2_SCHEMA.forEach(db::execSQL)
+            db.execSQL(
+                "INSERT INTO saved_words (word, definition, isFavorite, createdAt) " +
+                    "VALUES ('apple', 'a fruit', 1, 100), ('cat', 'an animal', 0, 200)",
+            )
+            db.execSQL("INSERT INTO search_history (word, searchedAt) VALUES ('apple', 50)")
+            db.version = 2
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val words = db.wordDao().observeAll().first().associateBy { it.word }
+            assertEquals(setOf("apple", "cat"), words.keys)
+            assertTrue(words.getValue("apple").isFavorite)
+            assertFalse(words.values.any { it.isKnown })
+            assertEquals(1, db.searchHistoryDao().observeRecent(10).first().size)
+
+            val repo = SavedWordRepositoryImpl(db.wordDao())
+            assertTrue(repo.setKnown("cat", true))
+            assertEquals(1, repo.counts.first().known)
+        } finally {
+            db.close()
+        }
+    }
+
+    private companion object {
+        /** createSql của schema v2, chép từ app/schemas/.../2.json. */
+        val V2_SCHEMA = listOf(
+            "CREATE TABLE IF NOT EXISTS `saved_words` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`word` TEXT NOT NULL, `phonetic` TEXT, `partOfSpeech` TEXT, `definition` TEXT NOT NULL, " +
+                "`example` TEXT, `audioUrl` TEXT, `isFavorite` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_saved_words_word` ON `saved_words` (`word`)",
+            "CREATE TABLE IF NOT EXISTS `search_history` (`word` TEXT NOT NULL, `searchedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`word`))",
+            "CREATE INDEX IF NOT EXISTS `index_search_history_searchedAt` ON `search_history` (`searchedAt`)",
+            "CREATE TABLE IF NOT EXISTS `quiz_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`startedAt` INTEGER NOT NULL, `finishedAt` INTEGER NOT NULL, `totalQuestions` INTEGER NOT NULL, " +
+                "`correctCount` INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS `quiz_answers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`sessionId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `word` TEXT NOT NULL, " +
+                "`chosenAnswer` TEXT NOT NULL, `correctAnswer` TEXT NOT NULL, `isCorrect` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`sessionId`) REFERENCES `quiz_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_quiz_answers_sessionId_position` " +
+                "ON `quiz_answers` (`sessionId`, `position`)",
+        )
     }
 }

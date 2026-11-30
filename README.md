@@ -36,15 +36,16 @@ app/src/main/java/com/uit/vocabbuilder/
 ├── ui/
 │   ├── navigation/      AppNavHost               (bottom navigation 4 tab)
 │   ├── common/          ViewModelFactory         (code dùng chung của UI)
-│   ├── search/          SearchScreen, SearchViewModel        (tra từ)
-│   ├── saved/           SavedScreen, SavedViewModel          (từ đã lưu)
+│   ├── search/          SearchScreen, SearchViewModel        (tra từ, lịch sử tra)
+│   ├── saved/           SavedScreen, SavedWordsViewModel     (sổ từ: tìm kiếm, lọc, sửa, xóa)
 │   ├── flashcard/       FlashcardScreen                      (thẻ lật)
 │   └── quiz/            QuizScreen                           (trắc nghiệm)
 ├── VocabApp.kt          (khởi tạo repository/TTS thủ công)
 └── MainActivity.kt
 ```
 
-> `SavedViewModel` được dùng chung cho 3 màn: Đã lưu, Thẻ lật, Trắc nghiệm.
+> `SavedViewModel` (bản cũ, dùng `WordRepository`) còn dùng cho Thẻ lật và Trắc nghiệm tới khi hai màn này
+> chuyển sang `SavedWordRepository.studyWords` / `distractors` (S4).
 
 Phạm vi, kiến trúc MVVM và hợp đồng dữ liệu giữa các module: xem [docs/architecture.md](docs/architecture.md).
 

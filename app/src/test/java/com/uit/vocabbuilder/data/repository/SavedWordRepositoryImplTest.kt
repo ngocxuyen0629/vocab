@@ -10,7 +10,9 @@ import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.Meaning
 import com.uit.vocabbuilder.domain.model.SaveResult
+import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordDetail
+import com.uit.vocabbuilder.domain.model.WordFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -149,13 +151,180 @@ class SavedWordRepositoryImplTest {
             override suspend fun insert(word: SavedWord): Long = throw SQLiteException("disk full")
             override suspend fun deleteByWord(word: String): Int = throw SQLiteException("disk full")
             override suspend fun setFavorite(word: String, favorite: Boolean): Int = throw SQLiteException("disk full")
+            override suspend fun updateContent(word: String, definition: String, example: String?): Int =
+                throw SQLiteException("disk full")
+            override suspend fun setKnown(word: String, known: Boolean): Int = throw SQLiteException("disk full")
+            override suspend fun random(favoriteOnly: Boolean, known: Boolean?, limit: Int): List<SavedWord> =
+                throw SQLiteException("disk full")
+            override suspend fun randomDefinitionsExcept(word: String, count: Int): List<String> =
+                throw SQLiteException("disk full")
         }
         val repo = SavedWordRepositoryImpl(broken, clock, logger)
 
         assertEquals(SaveResult.Failed, repo.save(detail("cat", meaning("noun", "animal"))))
         assertFalse(repo.delete("cat"))
         assertFalse(repo.setFavorite("cat", true))
-        assertEquals(3, logger.errors.size)
+        assertFalse(repo.update("cat", "animal", null))
+        assertFalse(repo.setKnown("cat", true))
+        assertTrue(repo.studyWords().isEmpty())
+        assertTrue(repo.distractors("cat").isEmpty())
+        assertEquals(7, logger.errors.size)
+    }
+
+    // ---- #11: tìm kiếm, lọc, sửa, trùng ----
+
+    /** Lưu nhanh một từ; [time] quyết định thứ tự "mới nhất trước". */
+    private suspend fun saveWord(text: String, definition: String = "def of $text", time: Long = clock.time + 1) {
+        clock.time = time
+        assertEquals(SaveResult.Saved, repo.save(detail(text, meaning("noun", definition))))
+    }
+
+    @Test
+    fun search_matchesAnywhereIgnoringCase_prefixMatchesFirst() = runTest {
+        saveWord("pineapple", time = 300)
+        saveWord("apple", time = 100)
+        saveWord("banana", time = 200)
+
+        assertEquals(listOf("apple", "pineapple"), repo.search(" APP ").first().map { it.text })
+        assertEquals(listOf("pineapple", "banana", "apple"), repo.search("").first().map { it.text })
+        assertTrue(repo.search("kiwi").first().isEmpty())
+    }
+
+    @Test
+    fun search_treatsLikeWildcardsLiterally() = runTest {
+        saveWord("100%")
+        saveWord("snake_case")
+        saveWord("snakecase")
+
+        assertEquals(listOf("100%"), repo.search("%").first().map { it.text })
+        assertEquals(listOf("snake_case"), repo.search("_").first().map { it.text })
+        assertTrue(repo.search("\\").first().isEmpty())
+    }
+
+    @Test
+    fun search_filtersByLearningStatusAndFavorite() = runTest {
+        saveWord("known")
+        saveWord("learning")
+        saveWord("loved")
+        repo.setKnown("known", true)
+        repo.setFavorite("loved", true)
+
+        suspend fun texts(filter: WordFilter, query: String = "") =
+            repo.search(query, filter).first().map { it.text }.toSet()
+        assertEquals(setOf("known", "learning", "loved"), texts(WordFilter.ALL))
+        assertEquals(setOf("known"), texts(WordFilter.KNOWN))
+        assertEquals(setOf("learning", "loved"), texts(WordFilter.LEARNING))
+        assertEquals(setOf("loved"), texts(WordFilter.FAVORITE))
+        assertEquals(setOf("learning", "loved"), texts(WordFilter.LEARNING, query = "l"))
+        assertEquals(emptySet<String>(), texts(WordFilter.KNOWN, query = "lo"))
+    }
+
+    @Test
+    fun counts_followSavesAndStatusChanges() = runTest {
+        assertEquals(WordCounts(0, 0, 0), repo.counts.first())
+
+        saveWord("a")
+        saveWord("b")
+        saveWord("c")
+        repo.setKnown("a", true)
+        repo.setFavorite("a", true)
+        repo.setFavorite("b", true)
+
+        val counts = repo.counts.first()
+        assertEquals(WordCounts(total = 3, known = 1, favorite = 2), counts)
+        assertEquals(2, counts.learning)
+        assertEquals(2, counts.of(WordFilter.FAVORITE))
+
+        repo.delete("a")
+        assertEquals(WordCounts(total = 2, known = 0, favorite = 1), repo.counts.first())
+    }
+
+    @Test
+    fun update_changesDefinitionAndExampleButKeepsKeyAndFlags() = runTest {
+        saveWord("cat", definition = "animal")
+        repo.setFavorite("cat", true)
+
+        assertTrue(repo.update(" Cat ", "  a small pet  ", "   "))
+
+        val word = repo.savedWords.first().single()
+        assertEquals("cat", word.text)
+        assertEquals("a small pet", word.definition)
+        assertNull(word.example)
+        assertTrue(word.isFavorite)
+    }
+
+    @Test
+    fun update_rejectsBlankDefinitionAndUnsavedWord() = runTest {
+        saveWord("cat", definition = "animal")
+
+        assertFalse(repo.update("cat", "   ", "x"))
+        assertFalse(repo.update("dog", "animal", null))
+        assertEquals("animal", repo.savedWords.first().single().definition)
+    }
+
+    @Test
+    fun setKnown_onlyWorksForSavedWords_andIsShownInWord() = runTest {
+        assertFalse(repo.setKnown("cat", true))
+        saveWord("cat")
+
+        assertTrue(repo.setKnown("CAT", true))
+        assertTrue(repo.savedWords.first().single().isKnown)
+        assertTrue(repo.setKnown("cat", false))
+        assertFalse(repo.savedWords.first().single().isKnown)
+    }
+
+    // ---- #12: yêu thích, truy vấn cho Flashcard/Quiz ----
+
+    @Test
+    fun isFavorite_followsSetFavoriteAndDelete() = runTest {
+        assertFalse(repo.isFavorite("cat").first())
+        saveWord("cat")
+        assertFalse(repo.isFavorite("cat").first())
+
+        repo.setFavorite("cat", true)
+        assertTrue(repo.isFavorite(" Cat").first())
+
+        repo.delete("cat")
+        assertFalse(repo.isFavorite("cat").first())
+    }
+
+    @Test
+    fun studyWords_respectsFilterAndLimit() = runTest {
+        (1..10).forEach { saveWord("w$it") }
+        repo.setKnown("w1", true)
+        repo.setFavorite("w2", true)
+
+        assertEquals(5, repo.studyWords(WordFilter.ALL, limit = 5).map { it.text }.toSet().size)
+        assertEquals(10, repo.studyWords(WordFilter.ALL, limit = 50).size)
+        assertEquals(listOf("w1"), repo.studyWords(WordFilter.KNOWN).map { it.text })
+        assertEquals(9, repo.studyWords(WordFilter.LEARNING).size)
+        assertEquals(listOf("w2"), repo.studyWords(WordFilter.FAVORITE).map { it.text })
+        assertTrue(repo.studyWords(limit = 0).isEmpty())
+    }
+
+    @Test
+    fun distractors_areOtherWordsDistinctDefinitions() = runTest {
+        saveWord("cat", definition = "animal")
+        saveWord("dog", definition = "animal") // trùng nghĩa đúng của cat: không được làm đáp án sai
+        saveWord("red", definition = "a colour")
+        saveWord("blue", definition = "a colour") // trùng nhau: chỉ xuất hiện một lần
+        saveWord("run", definition = "move fast")
+
+        val options = repo.distractors("Cat", count = 3)
+        assertEquals(setOf("a colour", "move fast"), options.toSet())
+        assertEquals(options.size, options.toSet().size)
+
+        assertEquals(1, repo.distractors("cat", count = 1).size)
+        assertTrue(repo.distractors("cat", count = 0).isEmpty())
+    }
+
+    @Test
+    fun emptyDatabase_givesEmptyResultsNotErrors() = runTest {
+        assertTrue(repo.search("a", WordFilter.FAVORITE).first().isEmpty())
+        assertEquals(WordCounts(), repo.counts.first())
+        assertTrue(repo.studyWords().isEmpty())
+        assertTrue(repo.distractors("a").isEmpty())
+        assertTrue(logger.errors.isEmpty())
     }
 
     @Test

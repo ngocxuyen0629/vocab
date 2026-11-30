@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -27,6 +29,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -81,6 +84,7 @@ fun WordDetailScreen(
         onRetry = vm::retry,
         onSpeak = speaker::speak,
         onToggleSave = vm::toggleSave,
+        onToggleFavorite = vm::toggleFavorite,
     )
 }
 
@@ -91,6 +95,7 @@ private fun DetailMessage.textRes(): Int = when (this) {
     is DetailMessage.Removed -> R.string.message_removed
     is DetailMessage.SaveFailed -> R.string.message_save_failed
     is DetailMessage.RemoveFailed -> R.string.message_remove_failed
+    is DetailMessage.FavoriteFailed -> R.string.message_favorite_failed
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,6 +106,7 @@ fun WordDetailScreenContent(
     onRetry: () -> Unit,
     onSpeak: (String) -> Unit,
     onToggleSave: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -127,9 +133,11 @@ fun WordDetailScreenContent(
                 is LookupState.Success -> WordContent(
                     detail = lookup.detail,
                     isSaved = state.isSaved,
+                    isFavorite = state.isFavorite,
                     saving = state.saving,
                     onSpeak = onSpeak,
                     onToggleSave = onToggleSave,
+                    onToggleFavorite = onToggleFavorite,
                 )
             }
         }
@@ -220,9 +228,11 @@ private fun MessageState(
 private fun WordContent(
     detail: WordDetail,
     isSaved: Boolean,
+    isFavorite: Boolean,
     saving: Boolean,
     onSpeak: (String) -> Unit,
     onToggleSave: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -230,7 +240,7 @@ private fun WordContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            WordHeader(detail, isSaved, saving, onSpeak, onToggleSave)
+            WordHeader(detail, isSaved, isFavorite, saving, onSpeak, onToggleSave, onToggleFavorite)
         }
         if (detail.meanings.isEmpty()) {
             item {
@@ -252,9 +262,11 @@ private fun WordContent(
 private fun WordHeader(
     detail: WordDetail,
     isSaved: Boolean,
+    isFavorite: Boolean,
     saving: Boolean,
     onSpeak: (String) -> Unit,
     onToggleSave: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -271,10 +283,24 @@ private fun WordHeader(
         Spacer(Modifier.height(12.dp))
         val label = stringResource(if (isSaved) R.string.detail_saved else R.string.detail_save)
         if (isSaved) {
-            FilledTonalButton(onClick = onToggleSave, enabled = !saving) {
-                Icon(AppIcons.Bookmark, contentDescription = null, Modifier.size(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(onClick = onToggleSave, enabled = !saving) {
+                    Icon(AppIcons.Bookmark, contentDescription = null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label)
+                }
                 Spacer(Modifier.width(8.dp))
-                Text(label)
+                // Chỉ từ đã lưu mới đánh dấu yêu thích được (setFavorite trả false nếu chưa lưu).
+                IconToggleButton(checked = isFavorite, onCheckedChange = { onToggleFavorite() }, enabled = !saving) {
+                    Icon(
+                        if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (isFavorite) R.string.favorite_remove else R.string.favorite_add,
+                            detail.text,
+                        ),
+                        tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         } else {
             OutlinedButton(onClick = onToggleSave, enabled = !saving && detail.meanings.isNotEmpty()) {
@@ -339,7 +365,7 @@ private val previewDetail = WordDetail(
 private fun WordDetailSuccessPreview() {
     VocabBuilderTheme {
         WordDetailScreenContent(
-            state = WordDetailUiState(query = "hello", lookup = LookupState.Success(previewDetail), isSaved = true),
+            state = WordDetailUiState(query = "hello", lookup = LookupState.Success(previewDetail), isSaved = true, isFavorite = true),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
         )
     }

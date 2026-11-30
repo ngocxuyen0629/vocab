@@ -19,7 +19,7 @@ import com.uit.vocabbuilder.data.local.entity.SearchHistoryEntity
  */
 @Database(
     entities = [SavedWord::class, SearchHistoryEntity::class, QuizSessionEntity::class, QuizAnswerEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

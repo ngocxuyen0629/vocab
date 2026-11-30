@@ -16,5 +16,7 @@ data class SavedWord(
     val example: String? = null,
     val audioUrl: String? = null,
     @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
+    /** "Đã biết" (true) hay "chưa nhớ" (false); thêm ở v3. */
+    @ColumnInfo(defaultValue = "0") val isKnown: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )

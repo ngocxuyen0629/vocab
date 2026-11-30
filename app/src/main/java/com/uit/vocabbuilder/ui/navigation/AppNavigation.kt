@@ -21,6 +21,7 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
+import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.tts.TtsManager
 import com.uit.vocabbuilder.ui.common.factory
 import com.uit.vocabbuilder.ui.detail.WordDetailScreen
@@ -29,7 +30,9 @@ import com.uit.vocabbuilder.ui.flashcard.FlashcardScreen
 import com.uit.vocabbuilder.ui.quiz.QuizScreen
 import com.uit.vocabbuilder.ui.saved.SavedScreen
 import com.uit.vocabbuilder.ui.saved.SavedViewModel
+import com.uit.vocabbuilder.ui.saved.SavedWordsViewModel
 import com.uit.vocabbuilder.ui.search.SearchScreen
+import com.uit.vocabbuilder.ui.search.SearchViewModel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -38,7 +41,8 @@ fun AppNavigation(
     // Hàm thay vì giá trị: chỉ tạo repository khi mở màn Chi tiết (xem VocabApp.dictionaryRepository).
     dictionaryRepository: () -> DictionaryRepository,
     savedWordRepository: SavedWordRepository,
-    // Màn Đã lưu / Thẻ lật / Trắc nghiệm còn dùng repository cũ, chuyển sang domain ở Sprint 3-4.
+    searchHistoryRepository: SearchHistoryRepository,
+    // Thẻ lật / Trắc nghiệm còn dùng repository cũ; chuyển sang SavedWordRepository.studyWords/distractors ở S4.
     repository: WordRepository,
     tts: TtsManager,
     modifier: Modifier = Modifier
@@ -49,9 +53,12 @@ fun AppNavigation(
         modifier = modifier
     ) {
         composable(Screen.Search.route) { entry ->
-            SearchScreen(onOpenWord = { word ->
-                if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
-            })
+            SearchScreen(
+                vm = viewModel(factory = factory { SearchViewModel(searchHistoryRepository) }),
+                onOpenWord = { word ->
+                    if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
+                },
+            )
         }
         composable(
             route = Routes.WORD_DETAIL,
@@ -60,7 +67,7 @@ fun AppNavigation(
             val text = entry.arguments?.getString(Routes.WORD_ARG).orEmpty()
             WordDetailScreen(
                 vm = viewModel(factory = factory {
-                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository)
+                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository, searchHistoryRepository)
                 }),
                 speaker = tts,
                 onBack = { if (entry.isResumed()) navController.popBackStack() },
@@ -68,8 +75,8 @@ fun AppNavigation(
         }
         composable(Screen.Saved.route) { entry ->
             SavedScreen(
-                vm = viewModel(factory = factory { SavedViewModel(repository) }),
-                tts = tts,
+                vm = viewModel(factory = factory { SavedWordsViewModel(savedWordRepository) }),
+                speaker = tts,
                 onOpenWord = { word -> if (entry.isResumed()) navController.navigate(Routes.wordDetail(word)) },
             )
         }

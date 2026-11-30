@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         dictionaryRepository = { app.dictionaryRepository },
                         savedWordRepository = app.savedWordRepository,
+                        searchHistoryRepository = app.searchHistoryRepository,
                         repository = app.repository,
                         tts = app.tts,
                         modifier = Modifier.padding(innerPadding)
