@@ -39,6 +39,12 @@ sealed interface SavedMessage {
 
     /** Đổi yêu thích / đã biết thất bại. */
     data class ChangeFailed(override val word: String) : SavedMessage
+
+    /**
+     * Đã đổi "đã biết" / "chưa nhớ" khi đang lọc theo trạng thái học, nên từ vừa rời khỏi danh sách.
+     * Snackbar có nút Hoàn tác ([SavedWordsViewModel.undoKnown]).
+     */
+    data class KnownChanged(override val word: String, val known: Boolean) : SavedMessage
 }
 
 data class SavedUiState(
@@ -89,7 +95,26 @@ class SavedWordsViewModel(private val repo: SavedWordRepository) : ViewModel() {
 
     fun toggleFavorite(word: Word) = change(word) { repo.setFavorite(word.text, !word.isFavorite) }
 
-    fun toggleKnown(word: Word) = change(word) { repo.setKnown(word.text, !word.isKnown) }
+    fun toggleKnown(word: Word) {
+        val known = !word.isKnown
+        viewModelScope.launch {
+            if (!repo.setKnown(word.text, known)) {
+                message.value = SavedMessage.ChangeFailed(word.text)
+                return@launch
+            }
+            // Ở bộ lọc Chưa nhớ / Đã biết, từ vừa đổi rời khỏi danh sách ngay: báo kèm Hoàn tác.
+            if (filter.value == WordFilter.LEARNING || filter.value == WordFilter.KNOWN) {
+                message.value = SavedMessage.KnownChanged(word.text, known)
+            }
+        }
+    }
+
+    /** Hoàn tác lần đổi trạng thái học vừa báo bằng [SavedMessage.KnownChanged]. */
+    fun undoKnown(change: SavedMessage.KnownChanged) {
+        viewModelScope.launch {
+            if (!repo.setKnown(change.word, !change.known)) message.value = SavedMessage.ChangeFailed(change.word)
+        }
+    }
 
     fun delete(word: Word) {
         viewModelScope.launch {

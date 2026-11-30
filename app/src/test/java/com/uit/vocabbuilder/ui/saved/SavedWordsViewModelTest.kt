@@ -115,6 +115,29 @@ class SavedWordsViewModelTest {
     }
 
     @Test
+    fun `known change that leaves the filter is reported and can be undone`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, pineapple))
+        val vm = SavedWordsViewModel(repo)
+        subscribe(vm)
+        vm.onFilterChange(WordFilter.LEARNING)
+        advanceUntilIdle()
+        assertEquals(listOf("apple"), vm.words())
+
+        vm.toggleKnown(apple)
+        advanceUntilIdle()
+        val change = SavedMessage.KnownChanged("apple", known = true)
+        assertEquals(change, vm.state.value.message)
+        assertEquals(SavedListState.NoMatches, vm.state.value.list)
+
+        vm.onMessageShown()
+        vm.undoKnown(change)
+        advanceUntilIdle()
+        assertFalse(repo.words.value.first { it.text == "apple" }.isKnown)
+        assertEquals(listOf("apple"), vm.words())
+        assertNull(vm.state.value.message)
+    }
+
+    @Test
     fun `failed status change is reported`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple), failWrites = true)
         val vm = SavedWordsViewModel(repo)

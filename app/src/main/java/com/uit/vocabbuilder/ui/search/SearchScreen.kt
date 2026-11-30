@@ -151,17 +151,17 @@ fun SearchScreenContent(
         Spacer(Modifier.height(32.dp))
         if (history.isNotEmpty()) {
             HistorySection(history, onOpenHistory, onDeleteHistory, onClearAll = { confirmClear = true })
-        } else {
-            // Trạng thái trống (chưa tra từ nào): gợi ý vài từ để người dùng mới bấm thử.
-            Text(
-                stringResource(R.string.search_suggestions),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SUGGESTIONS.forEach { word ->
-                    SuggestionChip(onClick = { onSearch(word) }, label = { Text(word) })
-                }
+            Spacer(Modifier.height(24.dp))
+        }
+        // Gợi ý luôn hiện (kể cả khi đã có lịch sử) để người dùng vẫn có từ mới để bấm thử.
+        Text(
+            stringResource(R.string.search_suggestions),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SUGGESTIONS.forEach { word ->
+                SuggestionChip(onClick = { onSearch(word) }, label = { Text(word) })
             }
         }
     }

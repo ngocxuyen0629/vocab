@@ -43,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,8 +89,12 @@ fun SavedScreen(
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(context.getString(message.textRes(), message.word))
+        val result = snackbar.showSnackbar(
+            message = context.getString(message.textRes(), message.word),
+            actionLabel = if (message is SavedMessage.KnownChanged) context.getString(R.string.saved_undo) else null,
+        )
         vm.onMessageShown()
+        if (result == SnackbarResult.ActionPerformed && message is SavedMessage.KnownChanged) vm.undoKnown(message)
     }
 
     SavedScreenContent(
@@ -117,6 +122,7 @@ private fun SavedMessage.textRes(): Int = when (this) {
     is SavedMessage.Updated -> R.string.saved_message_updated
     is SavedMessage.UpdateFailed -> R.string.saved_message_update_failed
     is SavedMessage.ChangeFailed -> R.string.saved_message_change_failed
+    is SavedMessage.KnownChanged -> if (known) R.string.saved_message_known else R.string.saved_message_learning
 }
 
 @Composable
