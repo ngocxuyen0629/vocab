@@ -52,8 +52,6 @@ Các tình huống `TtsManager` xử lý:
 
 ## 5. Dữ liệu offline
 
-> Chờ PR #36 (đang mở). Trên `main` và nhánh này, `WordDetailViewModel` đổi mọi `Failed` thành `LookupState.Error`; mô tả dưới đây là thiết kế của #36, chưa có trong code ở đây.
-
 Từ đã lưu nằm trong Room. Khi tra từ lỗi `Network`, `Server` hoặc `Unknown` mà từ đã lưu, `WordDetailViewModel` hiện bản đã lưu thay vì báo lỗi.
 `NotFound` giữ nguyên vì API đã xác nhận từ không có. Bản đã lưu chỉ có một nghĩa, nên ngắn hơn bản tra từ mạng. Từ chưa lưu vẫn cần mạng.
 
@@ -63,7 +61,7 @@ Test tự động (`./gradlew :app:testDebugUnitTest`):
 
 - `DictionaryRepositoryImplTest`: từ hợp lệ, từ rỗng, mảng rỗng, 404, lỗi HTTP khác, mất mạng, timeout, JSON hỏng, hủy coroutine.
 - `DictionaryMapperTest` và `DictionaryFixturesTest`: mapper trên dữ liệu dựng tay và trên phản hồi thật.
-- `WordDetailViewModelTest`: tải, lỗi, thử lại, lưu/bỏ lưu, dữ liệu local khi offline (test offline thuộc PR #36, chưa có ở đây).
+- `WordDetailViewModelTest`: tải, lỗi, thử lại, lưu/bỏ lưu, dữ liệu local khi offline (từ đã lưu hiện bản local, từ chưa lưu vẫn báo lỗi, bản offline không ghi vào lịch sử tra).
 - `TtsManagerTest` (Robolectric): từ chờ, engine lỗi, shutdown, phục hồi khi có giọng.
 
 Chưa kiểm thử tự động: âm thanh thật và hành vi trên thiết bị. Phần này làm theo checklist ở api-verification.md; kết quả chưa được ghi lại.

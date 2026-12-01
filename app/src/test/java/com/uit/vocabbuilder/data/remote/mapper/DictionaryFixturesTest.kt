@@ -5,7 +5,7 @@ import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import com.uit.vocabbuilder.data.remote.dto.DictionaryEntryDto
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,12 +45,6 @@ class DictionaryFixturesTest {
     fun `documents that the 404 body is an object, not a list`() {
         // Chỉ ghi lại dạng body. Retrofit ném HttpException trước khi converter đọc body 404,
         // nên test này không đi qua code app; việc 404 -> NotFound do DictionaryRepositoryImplTest kiểm tra.
-        assertNotNull(read("not-found.json"))
-        try {
-            parse("not-found.json")
-            throw AssertionError("expected JsonSyntaxException")
-        } catch (_: JsonSyntaxException) {
-            // đúng như mong đợi
-        }
+        assertThrows(JsonSyntaxException::class.java) { parse("not-found.json") }
     }
 }

@@ -18,7 +18,7 @@ Phản hồi thật nằm ở `app/src/test/resources/dictionary/` và được 
 - Trường `phonetic` ở cấp ngoài có thể không có (`hello`). Phiên âm nằm trong `phonetics[].text`, và phần tử đầu tiên có thể thiếu `text` (chỉ có `audio`). Mapper lấy phần tử đầu tiên có `text`.
 - `phonetics[].audio` có thể là chuỗi rỗng. App **không dùng** file audio của API mà phát âm bằng Android `TextToSpeech`, nên không phụ thuộc mạng khi phát âm.
 - Cùng một từ loại có thể xuất hiện ở nhiều nhóm nghĩa (`run` có hai nhóm `verb`). `toWordDetail` chỉ nối các nhóm nghĩa của mọi entry và loại định nghĩa trống, không gộp theo từ loại: `run` ra `verb, noun, verb, adjective` (hai mục verb trên màn Chi tiết).
-- Với 404, body không parse được thành mảng (có test). Vì vậy `DictionaryRepositoryImpl` bắt `HttpException` 404 trước bước parse và trả `LookupError.NotFound`.
+- Với 404, body là một object chứ không phải mảng (có test ghi lại dạng body). Retrofit ném `HttpException` cho mọi mã khác 2xx mà không chạy converter, nên `DictionaryRepositoryImpl` bắt 404 và trả `LookupError.NotFound` bất kể body parse được hay không.
 
 ## 2. Xử lý lỗi trong code
 
@@ -29,12 +29,14 @@ Phản hồi thật nằm ở `app/src/test/resources/dictionary/` và được 
 | Từ rỗng, mảng rỗng, HTTP 404 | `NotFound` |
 | `IOException` (mất mạng, DNS), timeout | `Network` |
 | HTTP lỗi khác | `Server(code)` |
-| JSON sai định dạng, lỗi khác | `Unknown` |
+| Lỗi khác (không phải `IOException`/HTTP) | `Unknown` |
 | Coroutine bị hủy | ném lại `CancellationException` |
 
 Timeout cấu hình trong `VocabApp`: connect 10 giây, read 15 giây, toàn bộ cuộc gọi 20 giây.
 
-Hiện bản đã lưu khi offline **chưa có trên nhánh này**: `WordDetailViewModel` đổi mọi `Failed` thành `LookupState.Error`. Phần đó nằm ở PR #36 (đang mở), cần merge #36 rồi rebase; trước đó các mục offline dưới đây chưa áp dụng.
+Khi tra lỗi `Network`/`Server`/`Unknown` mà từ đã lưu, `WordDetailViewModel.offlineFallback` hiện bản đã lưu trong Room; `NotFound` giữ nguyên lỗi.
+
+**Hạn chế đã biết:** JSON sai cú pháp thật (vd. trang HTML trả 200 từ wifi công cộng, body bị cắt) qua Retrofit + Gson ném `MalformedJsonException`/`EOFException`, đều là `IOException`, nên bị xếp vào `Network` và người dùng thấy lỗi mạng. Test `lookup_malformedJson_isUnknown` chỉ kiểm tra trường hợp fake ném `JsonSyntaxException`. Lỗi có từ trước, chưa sửa; cần bắt `MalformedJsonException` riêng và test qua MockWebServer.
 
 ## 3. Kiểm thử
 
@@ -42,7 +44,7 @@ Hiện bản đã lưu khi offline **chưa có trên nhánh này**: `WordDetailV
 |---|---|---|
 | Từ hợp lệ, không tồn tại (rỗng/404), offline (`IOException`), timeout, JSON hỏng, hủy coroutine | `DictionaryRepositoryImplTest` | tự động |
 | Mapper trên phản hồi thật (`hello`, `run`) và dạng body 404 (chỉ để ghi lại, không đi qua code app) | `DictionaryFixturesTest` | tự động |
-| Chi tiết từ: tải, lỗi, thử lại, lưu/bỏ lưu (dữ liệu local khi offline: chờ PR #36) | `WordDetailViewModelTest` | tự động |
+| Chi tiết từ: tải, lỗi, thử lại, lưu/bỏ lưu (gồm dữ liệu local khi offline) | `WordDetailViewModelTest` | tự động |
 | `TtsManager`: từ chờ khi engine chưa sẵn sàng, engine lỗi, shutdown, phục hồi khi có giọng en-US | `TtsManagerTest` | tự động (Robolectric) |
 | Phát âm thật trên máy | checklist dưới | thủ công |
 
@@ -58,7 +60,7 @@ Unit test chỉ kiểm tra logic gọi `TextToSpeech`, không nghe được âm 
 - [ ] Lần bấm đầu ngay sau khi mở app (engine còn đang khởi tạo) vẫn đọc được
 - [ ] Máy chưa cài giọng tiếng Anh: app không crash
 - [ ] Tắt mạng: tra từ mới báo lỗi mạng và có nút thử lại
-- [ ] Tắt mạng: mở từ đã lưu từ danh sách vẫn hiện dữ liệu local (chỉ sau khi merge #36)
+- [ ] Tắt mạng: mở từ đã lưu từ danh sách vẫn hiện dữ liệu local
 - [ ] Từ không tồn tại (ví dụ `asdfghjkl`): hiện thông báo không tìm thấy
 
 ## 4. Báo cáo kỹ thuật
