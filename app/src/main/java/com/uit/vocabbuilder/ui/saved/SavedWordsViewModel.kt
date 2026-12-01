@@ -139,8 +139,12 @@ class SavedWordsViewModel(private val repo: SavedWordRepository) : ViewModel() {
         }
     }
 
-    fun onMessageShown() {
-        message.value = null
+    /**
+     * Chỉ xóa đúng tin [shown] đã hiện: nếu đã có tin mới thay chỗ (effect cũ bị hủy rồi mới chạy
+     * finally) thì giữ tin mới để snackbar của nó vẫn hiện.
+     */
+    fun onMessageShown(shown: SavedMessage) {
+        message.compareAndSet(shown, null)
     }
 
     private fun change(word: Word, action: suspend () -> Boolean) {

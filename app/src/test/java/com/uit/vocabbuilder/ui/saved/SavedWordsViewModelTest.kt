@@ -129,7 +129,7 @@ class SavedWordsViewModelTest {
         assertEquals(change, vm.state.value.message)
         assertEquals(SavedListState.NoMatches, vm.state.value.list)
 
-        vm.onMessageShown()
+        vm.onMessageShown(change)
         vm.undoKnown(change)
         advanceUntilIdle()
         assertFalse(repo.words.value.first { it.text == "apple" }.isKnown)
@@ -152,6 +152,26 @@ class SavedWordsViewModelTest {
     }
 
     @Test
+    fun `clearing an old message keeps a newer one`() = runTest(dispatcher) {
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple, pineapple)))
+        subscribe(vm)
+        vm.onFilterChange(WordFilter.LEARNING)
+        advanceUntilIdle()
+
+        vm.delete(pineapple)
+        advanceUntilIdle()
+        val old = vm.state.value.message!!
+        vm.toggleKnown(apple)
+        advanceUntilIdle()
+        val newer = SavedMessage.KnownChanged("apple", known = true)
+
+        // Effect của tin cũ bị hủy rồi mới chạy finally: không được xóa tin Hoàn tác mới.
+        vm.onMessageShown(old)
+        advanceUntilIdle()
+        assertEquals(newer, vm.state.value.message)
+    }
+
+    @Test
     fun `failed status change is reported`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple), failWrites = true)
         val vm = SavedWordsViewModel(repo)
@@ -162,7 +182,7 @@ class SavedWordsViewModelTest {
         advanceUntilIdle()
         assertEquals(SavedMessage.ChangeFailed("apple"), vm.state.value.message)
 
-        vm.onMessageShown()
+        vm.onMessageShown(SavedMessage.ChangeFailed("apple"))
         advanceUntilIdle()
         assertNull(vm.state.value.message)
     }

@@ -105,7 +105,7 @@ fun SavedScreen(
         } finally {
             // Chạy cả khi rời màn lúc snackbar đang hiện (effect bị hủy): thông báo đã qua thì không
             // hiện lại khi quay về tab, và không có Hoàn tác cũ ghi đè trạng thái hiện tại của từ.
-            vm.onMessageShown()
+            vm.onMessageShown(message)
         }
     }
 
