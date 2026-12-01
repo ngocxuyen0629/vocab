@@ -97,13 +97,15 @@ class SavedWordsViewModel(private val repo: SavedWordRepository) : ViewModel() {
 
     fun toggleKnown(word: Word) {
         val known = !word.isKnown
+        // Lấy bộ lọc lúc bấm: nếu đổi bộ lọc trong lúc đang ghi thì vẫn quyết định theo màn người dùng đã thấy.
+        val filterAtClick = filter.value
         viewModelScope.launch {
             if (!repo.setKnown(word.text, known)) {
                 message.value = SavedMessage.ChangeFailed(word.text)
                 return@launch
             }
             // Ở bộ lọc Chưa nhớ / Đã biết, từ vừa đổi rời khỏi danh sách ngay: báo kèm Hoàn tác.
-            if (filter.value == WordFilter.LEARNING || filter.value == WordFilter.KNOWN) {
+            if (filterAtClick == WordFilter.LEARNING || filterAtClick == WordFilter.KNOWN) {
                 message.value = SavedMessage.KnownChanged(word.text, known)
             }
         }

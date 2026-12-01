@@ -1,4 +1,4 @@
-package com.uit.vocabbuilder.ui.saved
+package com.uit.vocabbuilder.ui.common
 
 import com.uit.vocabbuilder.domain.model.WordCounts
 import org.junit.Assert.assertFalse

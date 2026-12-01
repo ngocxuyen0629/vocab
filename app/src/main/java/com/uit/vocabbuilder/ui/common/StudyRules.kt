@@ -1,8 +1,8 @@
-package com.uit.vocabbuilder.ui.saved
+package com.uit.vocabbuilder.ui.common
 
 import com.uit.vocabbuilder.domain.model.WordCounts
 
-/** Điều kiện để bắt đầu học từ sổ từ; màn Trắc nghiệm dùng cùng ngưỡng. */
+/** Điều kiện để bắt đầu học, dùng chung cho màn Sổ từ (nút học) và màn Trắc nghiệm. */
 object StudyRules {
     /** Mỗi câu trắc nghiệm cần ít nhất một đáp án sai lấy từ từ khác. */
     const val QUIZ_MIN_WORDS = 2

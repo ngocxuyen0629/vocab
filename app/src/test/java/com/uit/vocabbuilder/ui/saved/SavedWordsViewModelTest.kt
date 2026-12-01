@@ -138,6 +138,20 @@ class SavedWordsViewModelTest {
     }
 
     @Test
+    fun `undo decision uses the filter at click time`() = runTest(dispatcher) {
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple)))
+        subscribe(vm)
+        vm.onFilterChange(WordFilter.LEARNING)
+        advanceUntilIdle()
+
+        // Đổi bộ lọc trước khi lần ghi kịp chạy: vẫn báo theo bộ lọc lúc bấm.
+        vm.toggleKnown(apple)
+        vm.onFilterChange(WordFilter.ALL)
+        advanceUntilIdle()
+        assertEquals(SavedMessage.KnownChanged("apple", known = true), vm.state.value.message)
+    }
+
+    @Test
     fun `failed status change is reported`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple), failWrites = true)
         val vm = SavedWordsViewModel(repo)

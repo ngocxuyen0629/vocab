@@ -31,8 +31,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -89,12 +91,22 @@ fun SavedScreen(
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(
-            message = context.getString(message.textRes(), message.word),
-            actionLabel = if (message is SavedMessage.KnownChanged) context.getString(R.string.saved_undo) else null,
-        )
-        vm.onMessageShown()
-        if (result == SnackbarResult.ActionPerformed && message is SavedMessage.KnownChanged) vm.undoKnown(message)
+        val undoable = message is SavedMessage.KnownChanged
+        try {
+            val result = snackbar.showSnackbar(
+                message = context.getString(message.textRes(), message.word),
+                actionLabel = if (undoable) context.getString(R.string.saved_undo) else null,
+                // Có actionLabel thì M3 mặc định Indefinite (không tự tắt); Long đủ thời gian để bấm Hoàn tác.
+                duration = if (undoable) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed && message is SavedMessage.KnownChanged) {
+                vm.undoKnown(message)
+            }
+        } finally {
+            // Chạy cả khi rời màn lúc snackbar đang hiện (effect bị hủy): thông báo đã qua thì không
+            // hiện lại khi quay về tab, và không có Hoàn tác cũ ghi đè trạng thái hiện tại của từ.
+            vm.onMessageShown()
+        }
     }
 
     SavedScreenContent(
