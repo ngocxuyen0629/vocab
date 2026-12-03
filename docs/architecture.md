@@ -20,7 +20,7 @@ Hai việc khác nhau, theo issue #4 (S1), #12 (S3), #15 (S4):
 | Lịch sử tra từ | S1 | Đã làm ở S3 (#12) |
 | Thẻ lật (flashcard) | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#16) |
 | Trắc nghiệm từ danh sách đã lưu | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#17) |
-| Lưu phiên quiz, kết quả, thống kê | S1 | Chưa làm; thuộc S4 (#15, #18) |
+| Lưu phiên quiz, kết quả, thống kê | S1, bổ sung S4 | Hợp đồng thống kê bổ sung ở S4 (#15), cài đặt đang làm; màn Result/Statistics ở #18 |
 
 **Ngoài phạm vi (không làm trong đồ án):** đăng nhập/tài khoản, đồng bộ đám mây,
 dịch nghĩa sang tiếng Việt qua API, chế độ offline cho việc tra từ mới.
@@ -137,12 +137,21 @@ data class QuizAnswer(                       // câu trả lời đã lưu; gi�
 data class QuizSession(
     val id: Long, val startedAt: Long, val finishedAt: Long,
     val totalQuestions: Int, val correctCount: Int,
-)
+) { val accuracy: Float }                    // S4 (#15): correctCount / totalQuestions, 0 nếu không có câu
 data class QuizSessionDetail(val session: QuizSession, val answers: List<QuizAnswer>)   // answers sắp theo position
 
 sealed interface SaveQuizResult {
     data class Saved(val sessionId: Long) : SaveQuizResult
     data object Failed : SaveQuizResult
+}
+
+data class QuizStats(                        // S4 (#15): tổng hợp mọi phiên; chưa có phiên thì mọi số là 0
+    val sessionCount: Int = 0, val totalQuestions: Int = 0, val correctCount: Int = 0,
+    val wordsPracticed: Int = 0,             // số từ khác nhau đã gặp trong quiz
+    val lastFinishedAt: Long? = null,
+) { val wrongCount: Int; val accuracy: Float }
+data class WordQuizStats(val text: String, val attempts: Int, val correctCount: Int) {   // S4 (#15)
+    val wrongCount: Int; val accuracy: Float
 }
 ```
 
@@ -201,6 +210,10 @@ interface QuizRepository {                               // TV2 (TV3 dùng)
     val sessions: Flow<List<QuizSession>>
     fun sessionDetail(sessionId: Long): Flow<QuizSessionDetail?>
     suspend fun clearHistory()
+
+    // S4 (#15): thống kê
+    val stats: Flow<QuizStats>
+    fun weakWords(limit: Int = 10): Flow<List<WordQuizStats>>   // từ sai ít nhất một lần, sai nhiều nhất trước
 }
 ```
 
@@ -229,8 +242,11 @@ lấy đáp án sai bằng `distractors(text)`: có thể trả ít hơn `count`
 (`finishedAt`, `searchedAt`) lấy từ một `Clock` được tiêm vào constructor, để unit test điều khiển được giờ;
 `startedAt` do UI truyền vào vì chỉ UI biết lúc bắt đầu làm bài.
 
-**Thống kê** (#15, #18) tính từ `sessions` và `savedWords` nên chưa cần interface riêng; nếu truy vấn
-tổng hợp cần tối ưu thì thêm sau theo quy trình 4.4.
+**Thống kê (S4, #15):** `QuizRepository.stats` tính tổng số phiên, số câu, số câu đúng, tỉ lệ đúng và số từ đã
+luyện bằng một câu SQL tổng hợp (không tải hết phiên lên bộ nhớ); `sessions` là lịch sử quiz. `weakWords(limit)` liệt kê
+từ hay sai: sai nhiều lần nhất trước, rồi tỉ lệ đúng thấp trước, rồi theo chữ cái; từ chưa sai lần nào không có mặt.
+Cả hai là `Flow` nên màn Statistics (#18) tự cập nhật sau `saveSession`/`clearHistory`. Số từ trong sổ (tổng / đã biết /
+yêu thích) vẫn lấy từ `SavedWordRepository.counts`.
 
 **Khóa duy nhất của từ là `text`** (từ đã lưu **và** lịch sử tra), chuẩn hóa bằng `trim().lowercase()` **một chỗ duy nhất**:
 bên trong implementation của repository (không phải UI hay ViewModel). Nhờ vậy "Apple" và "apple"
