@@ -115,6 +115,63 @@ class SavedWordsViewModelTest {
     }
 
     @Test
+    fun `known change that leaves the filter is reported and can be undone`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, pineapple))
+        val vm = SavedWordsViewModel(repo)
+        subscribe(vm)
+        vm.onFilterChange(WordFilter.LEARNING)
+        advanceUntilIdle()
+        assertEquals(listOf("apple"), vm.words())
+
+        vm.toggleKnown(apple)
+        advanceUntilIdle()
+        val change = SavedMessage.KnownChanged("apple", known = true)
+        assertEquals(change, vm.state.value.message)
+        assertEquals(SavedListState.NoMatches, vm.state.value.list)
+
+        vm.onMessageShown(change)
+        vm.undoKnown(change)
+        advanceUntilIdle()
+        assertFalse(repo.words.value.first { it.text == "apple" }.isKnown)
+        assertEquals(listOf("apple"), vm.words())
+        assertNull(vm.state.value.message)
+    }
+
+    @Test
+    fun `undo decision uses the filter at click time`() = runTest(dispatcher) {
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple)))
+        subscribe(vm)
+        vm.onFilterChange(WordFilter.LEARNING)
+        advanceUntilIdle()
+
+        // Đổi bộ lọc trước khi lần ghi kịp chạy: vẫn báo theo bộ lọc lúc bấm.
+        vm.toggleKnown(apple)
+        vm.onFilterChange(WordFilter.ALL)
+        advanceUntilIdle()
+        assertEquals(SavedMessage.KnownChanged("apple", known = true), vm.state.value.message)
+    }
+
+    @Test
+    fun `clearing an old message keeps a newer one`() = runTest(dispatcher) {
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple, pineapple)))
+        subscribe(vm)
+        vm.onFilterChange(WordFilter.LEARNING)
+        advanceUntilIdle()
+
+        vm.delete(pineapple)
+        advanceUntilIdle()
+        val old = vm.state.value.message!!
+        vm.toggleKnown(apple)
+        advanceUntilIdle()
+        val newer = SavedMessage.KnownChanged("apple", known = true)
+
+        // Effect của tin cũ bị hủy rồi mới chạy finally: không được xóa tin Hoàn tác mới.
+        vm.onMessageShown(old)
+        advanceUntilIdle()
+        assertEquals(newer, vm.state.value.message)
+    }
+
+    @Test
     fun `failed status change is reported`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple), failWrites = true)
         val vm = SavedWordsViewModel(repo)
@@ -125,7 +182,7 @@ class SavedWordsViewModelTest {
         advanceUntilIdle()
         assertEquals(SavedMessage.ChangeFailed("apple"), vm.state.value.message)
 
-        vm.onMessageShown()
+        vm.onMessageShown(SavedMessage.ChangeFailed("apple"))
         advanceUntilIdle()
         assertNull(vm.state.value.message)
     }

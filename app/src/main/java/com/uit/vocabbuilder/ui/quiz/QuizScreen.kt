@@ -21,10 +21,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 private data class Question(val word: SavedWord, val options: List<String>)
@@ -43,8 +46,10 @@ fun QuizScreen(vm: SavedViewModel, tts: TtsManager) {
 
 @Composable
 fun QuizScreenContent(words: List<SavedWord>, onSpeak: (String) -> Unit = {}) {
-    if (words.size < 2) {
-        Box(Modifier.fillMaxSize().padding(16.dp)) { Text("Cần lưu ít nhất 2 từ để làm trắc nghiệm.") }
+    if (words.size < StudyRules.QUIZ_MIN_WORDS) {
+        Box(Modifier.fillMaxSize().padding(16.dp)) {
+            Text(stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS))
+        }
         return
     }
 

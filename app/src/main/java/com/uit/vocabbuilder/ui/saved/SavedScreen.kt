@@ -27,10 +27,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -40,7 +42,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,10 +72,18 @@ import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
-fun SavedScreen(vm: SavedWordsViewModel, speaker: Speaker, onOpenWord: (String) -> Unit) {
+fun SavedScreen(
+    vm: SavedWordsViewModel,
+    speaker: Speaker,
+    onOpenWord: (String) -> Unit,
+    onStudyFlashcard: () -> Unit,
+    onStudyQuiz: () -> Unit,
+    onSearchWords: () -> Unit,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -79,8 +91,22 @@ fun SavedScreen(vm: SavedWordsViewModel, speaker: Speaker, onOpenWord: (String) 
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(context.getString(message.textRes(), message.word))
-        vm.onMessageShown()
+        val undoable = message is SavedMessage.KnownChanged
+        try {
+            val result = snackbar.showSnackbar(
+                message = context.getString(message.textRes(), message.word),
+                actionLabel = if (undoable) context.getString(R.string.saved_undo) else null,
+                // Có actionLabel thì M3 mặc định Indefinite (không tự tắt); Long đủ thời gian để bấm Hoàn tác.
+                duration = if (undoable) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed && message is SavedMessage.KnownChanged) {
+                vm.undoKnown(message)
+            }
+        } finally {
+            // Chạy cả khi rời màn lúc snackbar đang hiện (effect bị hủy): thông báo đã qua thì không
+            // hiện lại khi quay về tab, và không có Hoàn tác cũ ghi đè trạng thái hiện tại của từ.
+            vm.onMessageShown(message)
+        }
     }
 
     SavedScreenContent(
@@ -95,6 +121,9 @@ fun SavedScreen(vm: SavedWordsViewModel, speaker: Speaker, onOpenWord: (String) 
         onUpdate = vm::update,
         onDelete = vm::delete,
         onOpenWord = onOpenWord,
+        onStudyFlashcard = onStudyFlashcard,
+        onStudyQuiz = onStudyQuiz,
+        onSearchWords = onSearchWords,
     )
 }
 
@@ -105,6 +134,7 @@ private fun SavedMessage.textRes(): Int = when (this) {
     is SavedMessage.Updated -> R.string.saved_message_updated
     is SavedMessage.UpdateFailed -> R.string.saved_message_update_failed
     is SavedMessage.ChangeFailed -> R.string.saved_message_change_failed
+    is SavedMessage.KnownChanged -> if (known) R.string.saved_message_known else R.string.saved_message_learning
 }
 
 @Composable
@@ -119,6 +149,9 @@ fun SavedScreenContent(
     onUpdate: (Word, String, String) -> Unit,
     onDelete: (Word) -> Unit,
     onOpenWord: (String) -> Unit = {},
+    onStudyFlashcard: () -> Unit = {},
+    onStudyQuiz: () -> Unit = {},
+    onSearchWords: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     // Hộp thoại giữ khóa từ (String) để còn sau khi xoay màn hình; Word lấy lại từ danh sách hiện tại.
@@ -151,6 +184,9 @@ fun SavedScreenContent(
             Spacer(Modifier.height(12.dp))
             SearchField(state.query, onQueryChange)
             FilterRow(state.filter, state.counts, onFilterChange)
+            if (StudyRules.canFlashcard(state.counts)) {
+                StudyBar(state.counts, onStudyFlashcard, onStudyQuiz)
+            }
 
             Box(Modifier.fillMaxSize()) {
                 when (val list = state.list) {
@@ -159,7 +195,9 @@ fun SavedScreenContent(
                         icon = AppIcons.BookmarkBorder,
                         title = stringResource(R.string.saved_empty_title),
                         body = stringResource(R.string.saved_empty_body),
-                    )
+                    ) {
+                        Button(onClick = onSearchWords) { Text(stringResource(R.string.saved_empty_action)) }
+                    }
                     SavedListState.NoMatches -> EmptyState(
                         icon = Icons.Default.Search,
                         title = stringResource(R.string.saved_no_match_title),
@@ -392,6 +430,37 @@ private fun EditWordDialog(word: Word, onDismiss: () -> Unit, onSave: (String, S
     )
 }
 
+/**
+ * Lối vào Thẻ lật / Trắc nghiệm. Hai màn này học cả sổ (chưa theo bộ lọc đang chọn, S4 #16 #17),
+ * nên chỉ xét tổng số từ. Trắc nghiệm cần đủ từ để có đáp án sai.
+ */
+@Composable
+private fun StudyBar(counts: WordCounts, onStudyFlashcard: () -> Unit, onStudyQuiz: () -> Unit) {
+    val canQuiz = StudyRules.canQuiz(counts)
+    Column(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = onStudyFlashcard, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Star, contentDescription = null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.saved_study_flashcard))
+            }
+            FilledTonalButton(onClick = onStudyQuiz, enabled = canQuiz, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.saved_study_quiz))
+            }
+        }
+        if (!canQuiz) {
+            Text(
+                stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
 /** Trạng thái trống: icon, tiêu đề, mô tả và nút hành động (nếu có). */
 @Composable
 private fun EmptyState(
@@ -448,6 +517,12 @@ private fun SavedScreenPreview() {
 @Composable
 private fun SavedScreenEmptyPreview() {
     PreviewContent(SavedUiState(list = SavedListState.NoWords))
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SavedScreenOneWordPreview() {
+    PreviewContent(SavedUiState(counts = WordCounts(1, 0, 1), list = SavedListState.Content(previewWords.take(1))))
 }
 
 @Preview(showBackground = true)
