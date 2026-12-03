@@ -1,5 +1,7 @@
 package com.uit.vocabbuilder.data.local.mapper
 
+import com.uit.vocabbuilder.data.local.dao.QuizStatsRow
+import com.uit.vocabbuilder.data.local.dao.WordQuizStatsRow
 import com.uit.vocabbuilder.data.local.entity.QuizAnswerEntity
 import com.uit.vocabbuilder.data.local.entity.QuizSessionEntity
 import com.uit.vocabbuilder.data.local.entity.QuizSessionWithAnswers
@@ -11,9 +13,11 @@ import com.uit.vocabbuilder.domain.model.QuizAnswer
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.domain.model.QuizSession
 import com.uit.vocabbuilder.domain.model.QuizSessionDetail
+import com.uit.vocabbuilder.domain.model.QuizStats
 import com.uit.vocabbuilder.domain.model.SearchRecord
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordDetail
+import com.uit.vocabbuilder.domain.model.WordQuizStats
 
 /** Chuẩn hóa khóa từ. Chỉ gọi trong implementation của repository. */
 fun normalizeWord(text: String): String = text.trim().lowercase()
@@ -86,3 +90,14 @@ fun QuizSessionWithAnswers.toDomain(): QuizSessionDetail = QuizSessionDetail(
     session = session.toDomain(),
     answers = answers.sortedBy { it.position }.map { it.toDomain() },
 )
+
+fun QuizStatsRow.toDomain(): QuizStats = QuizStats(
+    sessionCount = sessionCount,
+    totalQuestions = totalQuestions,
+    correctCount = correctCount,
+    wordsPracticed = wordsPracticed,
+    lastFinishedAt = lastFinishedAt,
+)
+
+fun WordQuizStatsRow.toDomain(): WordQuizStats =
+    WordQuizStats(text = word, attempts = attempts, correctCount = correctCount)

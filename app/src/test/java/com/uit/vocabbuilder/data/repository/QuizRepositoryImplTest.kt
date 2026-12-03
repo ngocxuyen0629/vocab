@@ -3,6 +3,8 @@ package com.uit.vocabbuilder.data.repository
 import android.database.sqlite.SQLiteException
 import com.uit.vocabbuilder.data.FakeClock
 import com.uit.vocabbuilder.data.local.dao.QuizDao
+import com.uit.vocabbuilder.data.local.dao.QuizStatsRow
+import com.uit.vocabbuilder.data.local.dao.WordQuizStatsRow
 import com.uit.vocabbuilder.data.local.entity.QuizAnswerEntity
 import com.uit.vocabbuilder.data.local.entity.QuizSessionEntity
 import com.uit.vocabbuilder.data.RecordingLogger
@@ -11,8 +13,11 @@ import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.domain.model.QuizAnswer
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.domain.model.QuizSession
+import com.uit.vocabbuilder.domain.model.QuizStats
 import com.uit.vocabbuilder.domain.model.SaveQuizResult
+import com.uit.vocabbuilder.domain.model.WordQuizStats
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,6 +130,87 @@ class QuizRepositoryImplTest {
 
         assertTrue(repo.sessions.first().isEmpty())
         assertEquals(0, countAnswerRows())
+    }
+
+    @Test
+    fun stats_emptyWhenNoSessions() = runTest {
+        val stats = repo.stats.first()
+
+        assertEquals(QuizStats(), stats)
+        assertEquals(0f, stats.accuracy)
+    }
+
+    @Test
+    fun stats_sumsAllSessions() = runTest {
+        clock.time = 10
+        repo.saveSession(1, answers) // 2/3 đúng
+        clock.time = 20
+        repo.saveSession(
+            2,
+            listOf(
+                QuizAnswerInput("CAT ", chosenAnswer = "plant", correctAnswer = "animal"),
+                QuizAnswerInput("tree", chosenAnswer = "plant", correctAnswer = "plant"),
+            ),
+        ) // 1/2 đúng
+
+        val stats = repo.stats.first()
+        assertEquals(
+            QuizStats(sessionCount = 2, totalQuestions = 5, correctCount = 3, wordsPracticed = 4, lastFinishedAt = 20),
+            stats,
+        )
+        assertEquals(2, stats.wrongCount)
+        assertEquals(0.6f, stats.accuracy, 1e-6f)
+    }
+
+    @Test
+    fun stats_updateAfterSaveAndClear() = runTest {
+        repo.saveSession(1, answers)
+        assertEquals(1, repo.stats.first().sessionCount)
+
+        repo.clearHistory()
+        assertEquals(QuizStats(), repo.stats.first())
+    }
+
+    @Test
+    fun sessionAccuracy_isCorrectOverTotal() = runTest {
+        repo.saveSession(1, answers)
+
+        assertEquals(2f / 3, repo.sessions.first().single().accuracy, 1e-6f)
+    }
+
+    @Test
+    fun weakWords_mostMistakesFirstAndSkipsAlwaysCorrect() = runTest {
+        fun wrong(word: String) = QuizAnswerInput(word, chosenAnswer = "x", correctAnswer = "y")
+        fun right(word: String) = QuizAnswerInput(word, chosenAnswer = "y", correctAnswer = "y")
+        repo.saveSession(1, listOf(wrong("run"), right("cat"), wrong("Dog"), right("sun")))
+        repo.saveSession(2, listOf(wrong("run"), right("cat"), right("dog"), wrong("sun")))
+        repo.saveSession(3, listOf(right("run"), wrong("bee")))
+
+        assertEquals(
+            listOf(
+                WordQuizStats("run", attempts = 3, correctCount = 1), // sai 2 lần
+                WordQuizStats("bee", attempts = 1, correctCount = 0), // sai 1, đúng 0%
+                WordQuizStats("dog", attempts = 2, correctCount = 1), // sai 1, đúng 50%, d < s
+                WordQuizStats("sun", attempts = 2, correctCount = 1),
+            ),
+            repo.weakWords().first(),
+        )
+        assertEquals(listOf("run", "bee"), repo.weakWords(limit = 2).first().map { it.text })
+        assertTrue(repo.weakWords(limit = 0).first().isEmpty())
+    }
+
+    @Test
+    fun statsErrors_emitEmptyValues() = runTest {
+        val broken = object : QuizDao by db.quizDao() {
+            override fun observeStats() = flow<QuizStatsRow> { throw SQLiteException("corrupt") }
+            override fun observeWeakWords(limit: Int) =
+                flow<List<WordQuizStatsRow>> { throw SQLiteException("corrupt") }
+        }
+        val repo = QuizRepositoryImpl(broken, clock, logger)
+
+        assertEquals(QuizStats(), repo.stats.first())
+        assertTrue(repo.weakWords().first().isEmpty())
+        assertEquals(2, logger.errors.size)
     }
 
     @Test

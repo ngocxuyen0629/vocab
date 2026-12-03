@@ -20,7 +20,7 @@ Hai việc khác nhau, theo issue #4 (S1), #12 (S3), #15 (S4):
 | Lịch sử tra từ | S1 | Đã làm ở S3 (#12) |
 | Thẻ lật (flashcard) | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#16) |
 | Trắc nghiệm từ danh sách đã lưu | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#17) |
-| Lưu phiên quiz, kết quả, thống kê | S1, bổ sung S4 | Hợp đồng thống kê bổ sung ở S4 (#15), cài đặt đang làm; màn Result/Statistics ở #18 |
+| Lưu phiên quiz, kết quả, thống kê | S1, bổ sung S4 | Tầng dữ liệu đã làm ở S4 (#15); màn Result/Statistics ở #18 |
 
 **Ngoài phạm vi (không làm trong đồ án):** đăng nhập/tài khoản, đồng bộ đám mây,
 dịch nghĩa sang tiếng Việt qua API, chế độ offline cho việc tra từ mới.

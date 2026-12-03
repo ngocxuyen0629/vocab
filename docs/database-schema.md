@@ -76,13 +76,16 @@ erDiagram
   `WordDetail.text`; mở lại từ lịch sử hay từ danh sách đã lưu cũng là một lần tra nên được đưa lên đầu.
 - **Phiên quiz** chỉ được ghi khi làm xong, phiên và câu trả lời trong một transaction (`QuizDao.insertSessionWithAnswers`).
   Repository tự tính `isCorrect`, `totalQuestions`, `correctCount` và `position` theo thứ tự gửi lên.
+- **Thống kê quiz** (#15): `QuizDao.observeStats` là một câu tổng hợp trên `quiz_sessions` (COUNT, SUM, MAX, luôn
+  trả đúng một dòng, kể cả khi bảng rỗng) cộng `COUNT(DISTINCT word)` trên `quiz_answers`. `QuizDao.observeWeakWords`
+  gộp `quiz_answers` theo `word`, chỉ giữ từ có ít nhất một câu sai. Không đổi schema nên không cần migration.
 - `quiz_answers` lưu sẵn `word` và `correctAnswer`, không có khóa ngoại tới `saved_words`, nên xóa từ
   không làm mất kết quả quiz cũ. Xóa phiên thì câu trả lời bị xóa theo (CASCADE).
 - **Thời gian** (`createdAt`, `searchedAt`, `finishedAt`) lấy từ `Clock` được tiêm vào repository.
 - **Lỗi DB** được bắt trong repository, ghi log và đổi thành kết quả (`SaveResult.Failed`, `false`, danh sách rỗng),
   không ném ra ViewModel.
-- **Lỗi trong Flow** (`savedWords`, `favoriteWords`, `isSaved`, `recent`, `sessions`, `sessionDetail`) được bắt bằng
-  `catch`: Flow phát một giá trị rỗng (`emptyList()`, `false` hoặc `null`) rồi **kết thúc**. Màn hình không nhận
+- **Lỗi trong Flow** (`savedWords`, `favoriteWords`, `isSaved`, `recent`, `sessions`, `sessionDetail`, `stats`, `weakWords`)
+  được bắt bằng `catch`: Flow phát một giá trị rỗng (`emptyList()`, `false`, `null` hoặc `QuizStats()`) rồi **kết thúc**. Màn hình không nhận
   cập nhật nữa cho tới khi collect lại (ví dụ rời màn rồi quay lại). App không crash, nhưng nếu cần tự phục hồi
   thì phải thêm `retryWhen` theo quy trình đổi hợp đồng.
 - **Migration v1 → v2** gộp các từ trùng khác hoa thường (giữ dòng lưu sớm nhất) rồi đổi `word` về

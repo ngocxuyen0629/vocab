@@ -49,10 +49,16 @@ class QuizRepositoryImpl(
             .map { it?.toDomain() }
             .catch { logger.log("observe quiz session failed", it); emit(null) }
 
-    // Tạm thời trả giá trị rỗng để hợp đồng biên dịch được; truy vấn thật ở PR cài đặt #15.
-    override val stats: Flow<QuizStats> = flowOf(QuizStats())
+    override val stats: Flow<QuizStats> = dao.observeStats()
+        .map { it.toDomain() }
+        .catch { logger.log("observe quiz stats failed", it); emit(QuizStats()) }
 
-    override fun weakWords(limit: Int): Flow<List<WordQuizStats>> = flowOf(emptyList())
+    override fun weakWords(limit: Int): Flow<List<WordQuizStats>> {
+        if (limit <= 0) return flowOf(emptyList())
+        return dao.observeWeakWords(limit)
+            .map { rows -> rows.map { it.toDomain() } }
+            .catch { logger.log("observe weak words failed", it); emit(emptyList()) }
+    }
 
     override suspend fun clearHistory() {
         logger.guard("clear quiz history failed", Unit) { dao.clearAll() }
