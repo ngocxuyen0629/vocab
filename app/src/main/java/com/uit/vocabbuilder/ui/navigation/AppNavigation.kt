@@ -20,6 +20,7 @@ import androidx.navigation.navArgument
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.tts.TtsManager
@@ -29,6 +30,7 @@ import com.uit.vocabbuilder.ui.detail.WordDetailViewModel
 import com.uit.vocabbuilder.ui.flashcard.FlashcardScreen
 import com.uit.vocabbuilder.ui.flashcard.FlashcardViewModel
 import com.uit.vocabbuilder.ui.quiz.QuizScreen
+import com.uit.vocabbuilder.ui.quiz.QuizViewModel
 import com.uit.vocabbuilder.ui.saved.SavedScreen
 import com.uit.vocabbuilder.ui.saved.SavedViewModel
 import com.uit.vocabbuilder.ui.saved.SavedWordsViewModel
@@ -43,6 +45,7 @@ fun AppNavigation(
     dictionaryRepository: () -> DictionaryRepository,
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
+    quizRepository: QuizRepository,
     // Thẻ lật / Trắc nghiệm còn dùng repository cũ; chuyển sang SavedWordRepository.studyWords/distractors ở S4.
     repository: WordRepository,
     tts: TtsManager,
@@ -95,8 +98,12 @@ fun AppNavigation(
                 onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
             )
         }
-        composable(Screen.Quiz.route) {
-            QuizScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
+        composable(Screen.Quiz.route) { entry ->
+            QuizScreen(
+                vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository) }),
+                speaker = tts,
+                onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
+            )
         }
         composable(Screen.Statistics.route) {
             // Chưa có màn hình thống kê thật, tạm hiển thị placeholder.
