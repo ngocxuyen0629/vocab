@@ -35,6 +35,33 @@ interface QuizDao {
     @Query("SELECT * FROM quiz_sessions WHERE id = :sessionId")
     fun observeSessionWithAnswers(sessionId: Long): Flow<QuizSessionWithAnswers?>
 
+    /** Một dòng duy nhất, kể cả khi chưa có phiên nào (COUNT = 0, SUM rỗng thành 0). */
+    @Query(
+        """
+        SELECT COUNT(*) AS sessionCount,
+               COALESCE(SUM(totalQuestions), 0) AS totalQuestions,
+               COALESCE(SUM(correctCount), 0) AS correctCount,
+               (SELECT COUNT(DISTINCT word) FROM quiz_answers) AS wordsPracticed,
+               MAX(finishedAt) AS lastFinishedAt
+        FROM quiz_sessions
+        """
+    )
+    fun observeStats(): Flow<QuizStatsRow>
+
+    @Query(
+        """
+        SELECT word, COUNT(*) AS attempts, SUM(isCorrect) AS correctCount
+        FROM quiz_answers
+        GROUP BY word
+        HAVING SUM(isCorrect) < COUNT(*)
+        ORDER BY COUNT(*) - SUM(isCorrect) DESC,
+                 CAST(SUM(isCorrect) AS REAL) / COUNT(*) ASC,
+                 word ASC
+        LIMIT :limit
+        """
+    )
+    fun observeWeakWords(limit: Int): Flow<List<WordQuizStatsRow>>
+
     @Query("DELETE FROM quiz_sessions")
     suspend fun clearAll()
 }
