@@ -100,4 +100,20 @@
     <string name="saved_message_updated">Đã cập nhật “%1$s”</string>
     <string name="saved_message_update_failed">Không cập nhật được “%1$s”, vui lòng thử lại</string>
     <string name="saved_message_change_failed">Không đổi được trạng thái của “%1$s”, vui lòng thử lại</string>
+
+    <!-- Thẻ lật (S4 #16) -->
+    <string name="flashcard_progress">Thẻ %1$d / %2$d</string>
+    <string name="flashcard_tap_to_flip">Chạm để lật thẻ</string>
+    <string name="flashcard_side_front">Mặt trước: từ</string>
+    <string name="flashcard_side_back">Mặt sau: nghĩa</string>
+    <string name="flashcard_learning">Chưa nhớ</string>
+    <string name="flashcard_done_title">Xong lượt học!</string>
+    <string name="flashcard_done_body">Đã biết %1$d từ, còn %2$d từ chưa nhớ.</string>
+    <string name="flashcard_restart">Học lại</string>
+    <string name="flashcard_review_learning">Ôn từ chưa nhớ</string>
+    <string name="flashcard_empty_title">Chưa có từ để học</string>
+    <string name="flashcard_empty_body">Lưu vài từ vào sổ rồi quay lại đây để học bằng thẻ lật.</string>
+    <string name="flashcard_no_learning_title">Không còn từ chưa nhớ</string>
+    <string name="flashcard_no_learning_body">Bạn đã đánh dấu đã biết hết các từ. Học lại cả sổ để ôn nhé.</string>
+    <string name="flashcard_save_failed">Không lưu được trạng thái của từ, vui lòng thử lại</string>
 </resources>
