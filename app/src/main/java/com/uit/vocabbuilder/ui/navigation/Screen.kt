@@ -24,6 +24,12 @@ object Routes {
 
     /** Route mở màn Chi tiết của [text]; encode để từ có dấu cách / ký tự đặc biệt không vỡ route. */
     fun wordDetail(text: String) = "word/${Uri.encode(text)}"
+
+    const val SESSION_ARG = "sessionId"
+    const val QUIZ_SESSION = "quizSession/{$SESSION_ARG}"
+
+    /** Route xem lại một bài trắc nghiệm đã làm. */
+    fun quizSession(id: Long) = "quizSession/$id"
 }
 
 /** Các tab trên bottom navigation, theo đúng thứ tự hiển thị. */

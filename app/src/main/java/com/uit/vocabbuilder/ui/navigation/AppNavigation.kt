@@ -34,6 +34,10 @@ import com.uit.vocabbuilder.ui.saved.SavedScreen
 import com.uit.vocabbuilder.ui.saved.SavedWordsViewModel
 import com.uit.vocabbuilder.ui.search.SearchScreen
 import com.uit.vocabbuilder.ui.search.SearchViewModel
+import com.uit.vocabbuilder.ui.statistics.QuizSessionScreen
+import com.uit.vocabbuilder.ui.statistics.QuizSessionViewModel
+import com.uit.vocabbuilder.ui.statistics.StatisticsScreen
+import com.uit.vocabbuilder.ui.statistics.StatisticsViewModel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -101,9 +105,22 @@ fun AppNavigation(
                 onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
             )
         }
-        composable(Screen.Statistics.route) {
-            // Chưa có màn hình thống kê thật, tạm hiển thị placeholder.
-            PlaceholderScreen(text = stringResource(R.string.placeholder_statistics))
+        composable(Screen.Statistics.route) { entry ->
+            StatisticsScreen(
+                vm = viewModel(factory = factory { StatisticsViewModel(savedWordRepository, quizRepository) }),
+                onOpenSession = { id -> if (entry.isResumed()) navController.navigate(Routes.quizSession(id)) },
+                onStartQuiz = { if (entry.isResumed()) navController.navigateToTab(Screen.Quiz.route) },
+            )
+        }
+        composable(
+            route = Routes.QUIZ_SESSION,
+            arguments = listOf(navArgument(Routes.SESSION_ARG) { type = NavType.LongType }),
+        ) { entry ->
+            val id = entry.arguments?.getLong(Routes.SESSION_ARG) ?: 0L
+            QuizSessionScreen(
+                vm = viewModel(factory = factory { QuizSessionViewModel(id, quizRepository) }),
+                onBack = { if (entry.isResumed()) navController.popBackStack() },
+            )
         }
     }
 }
