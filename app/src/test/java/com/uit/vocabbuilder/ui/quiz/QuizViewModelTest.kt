@@ -3,8 +3,10 @@ package com.uit.vocabbuilder.ui.quiz
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.domain.model.QuizSession
 import com.uit.vocabbuilder.domain.model.QuizSessionDetail
+import com.uit.vocabbuilder.domain.model.QuizStats
 import com.uit.vocabbuilder.domain.model.SaveQuizResult
 import com.uit.vocabbuilder.domain.model.Word
+import com.uit.vocabbuilder.domain.model.WordQuizStats
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,8 @@ private class FakeQuizRepository(var fail: Boolean = false) : QuizRepository {
     override val sessions: Flow<List<QuizSession>> = flowOf(emptyList())
     override fun sessionDetail(sessionId: Long): Flow<QuizSessionDetail?> = flowOf(null)
     override suspend fun clearHistory() = Unit
+    override val stats: Flow<QuizStats> = flowOf(QuizStats())
+    override fun weakWords(limit: Int): Flow<List<WordQuizStats>> = flowOf(emptyList())
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
