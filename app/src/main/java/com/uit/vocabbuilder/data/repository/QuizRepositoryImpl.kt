@@ -7,10 +7,13 @@ import com.uit.vocabbuilder.data.local.mapper.toEntity
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.domain.model.QuizSession
 import com.uit.vocabbuilder.domain.model.QuizSessionDetail
+import com.uit.vocabbuilder.domain.model.QuizStats
 import com.uit.vocabbuilder.domain.model.SaveQuizResult
+import com.uit.vocabbuilder.domain.model.WordQuizStats
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -45,6 +48,11 @@ class QuizRepositoryImpl(
         dao.observeSessionWithAnswers(sessionId)
             .map { it?.toDomain() }
             .catch { logger.log("observe quiz session failed", it); emit(null) }
+
+    // Tạm thời trả giá trị rỗng để hợp đồng biên dịch được; truy vấn thật ở PR cài đặt #15.
+    override val stats: Flow<QuizStats> = flowOf(QuizStats())
+
+    override fun weakWords(limit: Int): Flow<List<WordQuizStats>> = flowOf(emptyList())
 
     override suspend fun clearHistory() {
         logger.guard("clear quiz history failed", Unit) { dao.clearAll() }
