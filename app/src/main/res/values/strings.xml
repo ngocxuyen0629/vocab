@@ -132,4 +132,5 @@
     <string name="quiz_correct_answer">Đáp án đúng: %1$s</string>
     <string name="quiz_save_failed">Không lưu được kết quả vào lịch sử.</string>
     <string name="quiz_not_enough_title">Chưa đủ từ để làm trắc nghiệm</string>
+    <string name="quiz_same_meaning">Các từ trong sổ đều cùng nghĩa nên chưa tạo được đáp án sai. Hãy lưu thêm từ có nghĩa khác.</string>
 </resources>

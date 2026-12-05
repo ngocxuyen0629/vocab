@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -30,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
@@ -41,6 +44,10 @@ import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 @Composable
 fun QuizScreen(vm: QuizViewModel, speaker: Speaker, onSearchWords: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refreshIfNotEnough()
+        onPauseOrDispose { }
+    }
     QuizScreenContent(
         state = state,
         onPick = vm::pick,
@@ -69,7 +76,12 @@ fun QuizScreenContent(
             QuizState.Loading, QuizState.Saving -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             is QuizState.NotEnough -> Centered(
                 title = stringResource(R.string.quiz_not_enough_title),
-                body = stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS),
+                // Đủ số từ mà vẫn không ra được câu: các từ đều cùng nghĩa nên không có đáp án sai.
+                body = if (state.wordCount >= StudyRules.QUIZ_MIN_WORDS) {
+                    stringResource(R.string.quiz_same_meaning)
+                } else {
+                    stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS)
+                },
             ) { Button(onClick = onSearchWords) { Text(stringResource(R.string.saved_empty_action)) } }
             is QuizState.Playing -> Playing(state, onPick, onNext, onSpeak)
             is QuizState.Finished -> Finished(state, onRestart)
@@ -80,7 +92,13 @@ fun QuizScreenContent(
 @Composable
 private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: () -> Unit, onSpeak: (String) -> Unit) {
     val q = state.question
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Cuộn được: nghĩa dài hoặc cỡ chữ lớn không đẩy nút "Câu tiếp" ra ngoài màn hình.
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text(
             stringResource(R.string.quiz_progress, state.index + 1, state.questions.size),
             style = MaterialTheme.typography.titleMedium,

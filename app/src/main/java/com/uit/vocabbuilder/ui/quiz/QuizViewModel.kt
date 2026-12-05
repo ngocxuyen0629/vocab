@@ -93,6 +93,11 @@ class QuizViewModel(
         }
     }
 
+    /** Màn "chưa đủ từ" thì tải lại khi quay về tab (ViewModel được giữ khi chuyển tab). */
+    fun refreshIfNotEnough() {
+        if (_state.value is QuizState.NotEnough) start()
+    }
+
     /** Chọn đáp án cho câu hiện tại; chỉ nhận lần chọn đầu. */
     fun pick(option: String) = _state.update { state ->
         if (state !is QuizState.Playing || state.picked != null) return@update state

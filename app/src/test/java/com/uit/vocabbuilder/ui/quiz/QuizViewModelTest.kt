@@ -116,6 +116,19 @@ class QuizViewModelTest {
     }
 
     @Test
+    fun `not enough reloads after more words are saved`() = runTest(dispatcher) {
+        val words = FakeSavedWordRepository(listOf(apple))
+        val vm = QuizViewModel(words, FakeQuizRepository(), now = { 1_000L })
+        advanceUntilIdle()
+        assertEquals(QuizState.NotEnough(1), vm.state.value)
+
+        words.words.value = listOf(apple, cat)
+        vm.refreshIfNotEnough()
+        advanceUntilIdle()
+        assertTrue(vm.state.value is QuizState.Playing)
+    }
+
+    @Test
     fun `next does nothing before picking`() = runTest(dispatcher) {
         val vm = vm(listOf(apple, cat))
         advanceUntilIdle()
