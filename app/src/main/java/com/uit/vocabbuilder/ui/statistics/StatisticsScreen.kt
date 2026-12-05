@@ -141,9 +141,9 @@ private fun NotebookCard(counts: WordCounts, knownRatio: Float) {
             SectionTitle(stringResource(R.string.stats_notebook))
             Row {
                 StatTile(counts.total.toString(), stringResource(R.string.stats_words), Modifier.weight(1f))
-                StatTile(counts.known.toString(), stringResource(R.string.filter_known_plain), Modifier.weight(1f))
+                StatTile(counts.known.toString(), stringResource(R.string.stats_known), Modifier.weight(1f))
                 StatTile(counts.learning.toString(), stringResource(R.string.stats_learning), Modifier.weight(1f))
-                StatTile(counts.favorite.toString(), stringResource(R.string.filter_favorite_plain), Modifier.weight(1f))
+                StatTile(counts.favorite.toString(), stringResource(R.string.stats_favorite), Modifier.weight(1f))
             }
             LinearProgressIndicator(progress = { knownRatio }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.stats_known_ratio, percent(knownRatio)), style = MaterialTheme.typography.bodySmall)

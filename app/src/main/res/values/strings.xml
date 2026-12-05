@@ -8,8 +8,6 @@
     <string name="nav_quiz">Trắc nghiệm</string>
     <string name="nav_statistics">Thống kê</string>
 
-    <string name="placeholder_statistics">Màn hình Thống kê (sắp ra mắt)</string>
-
     <!-- Home / Search -->
     <string name="search_title">Tra từ điển</string>
     <string name="search_subtitle">Tra phiên âm, nghĩa và ví dụ của từ tiếng Anh</string>
@@ -138,9 +136,9 @@
     <string name="stats_title">Thống kê</string>
     <string name="stats_notebook">Sổ từ</string>
     <string name="stats_words">Từ</string>
-    <string name="filter_known_plain">Đã biết</string>
+    <string name="stats_known">Đã biết</string>
     <string name="stats_learning">Chưa nhớ</string>
-    <string name="filter_favorite_plain">Yêu thích</string>
+    <string name="stats_favorite">Yêu thích</string>
     <string name="stats_known_ratio">Đã thuộc %1$d%% số từ trong sổ</string>
     <string name="stats_quiz">Trắc nghiệm</string>
     <string name="stats_sessions">Bài đã làm</string>

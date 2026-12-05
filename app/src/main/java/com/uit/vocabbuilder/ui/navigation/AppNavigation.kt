@@ -1,14 +1,7 @@
 package com.uit.vocabbuilder.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -17,7 +10,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
@@ -38,7 +30,6 @@ import com.uit.vocabbuilder.ui.statistics.QuizSessionScreen
 import com.uit.vocabbuilder.ui.statistics.QuizSessionViewModel
 import com.uit.vocabbuilder.ui.statistics.StatisticsScreen
 import com.uit.vocabbuilder.ui.statistics.StatisticsViewModel
-import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
 fun AppNavigation(
@@ -131,24 +122,3 @@ fun AppNavigation(
  * Tra từ làm NavHost trống.
  */
 private fun NavBackStackEntry.isResumed() = lifecycle.currentState == Lifecycle.State.RESUMED
-
-@Composable
-private fun PlaceholderScreen(text: String) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.headlineMedium
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun PlaceholderScreenPreview() {
-    VocabBuilderTheme {
-        PlaceholderScreen(text = stringResource(R.string.placeholder_statistics))
-    }
-}
