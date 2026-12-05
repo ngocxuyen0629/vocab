@@ -40,6 +40,25 @@ class FlashcardViewModelTest {
     }
 
     @Test
+    fun `empty state reloads after words are saved`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository()
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+        assertEquals(FlashcardState.Empty(WordFilter.ALL), vm.state.value)
+
+        repo.words.value = listOf(apple)
+        vm.refreshIfEmpty()
+        advanceUntilIdle()
+        assertEquals(listOf("apple"), vm.studying().cards.map { it.text })
+
+        // Đang học thì không bị bắt đầu lại.
+        vm.flip()
+        vm.refreshIfEmpty()
+        advanceUntilIdle()
+        assertTrue(vm.studying().flipped)
+    }
+
+    @Test
     fun `cannot mark before flipping, flip shows back`() = runTest(dispatcher) {
         val vm = FlashcardViewModel(FakeSavedWordRepository(listOf(apple)))
         advanceUntilIdle()

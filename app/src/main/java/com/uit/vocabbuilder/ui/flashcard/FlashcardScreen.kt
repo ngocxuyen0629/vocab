@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
@@ -57,6 +58,11 @@ fun FlashcardScreen(vm: FlashcardViewModel, speaker: Speaker, onSearchWords: () 
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    LifecycleResumeEffect(Unit) {
+        vm.refreshIfEmpty()
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(saveFailed) {
         if (!saveFailed) return@LaunchedEffect
@@ -154,7 +160,8 @@ private fun Studying(
             }
         }
         LinearProgressIndicator(
-            progress = { state.index.toFloat() / state.cards.size },
+            // Tính cả thẻ đang xem để thẻ cuối là đầy thanh.
+            progress = { (state.index + 1f) / state.cards.size },
             modifier = Modifier.fillMaxWidth(),
         )
 

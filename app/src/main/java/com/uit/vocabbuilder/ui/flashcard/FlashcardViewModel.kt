@@ -60,6 +60,15 @@ class FlashcardViewModel(private val repo: SavedWordRepository) : ViewModel() {
         }
     }
 
+    /**
+     * Màn trống thì tải lại khi quay về tab: ViewModel của tab được giữ khi chuyển tab, nên sau khi
+     * người dùng đi lưu thêm từ thì không có gì khác gọi lại [start].
+     */
+    fun refreshIfEmpty() {
+        val current = _state.value
+        if (current is FlashcardState.Empty) start(current.filter)
+    }
+
     fun flip() = _state.update { if (it is FlashcardState.Studying) it.copy(flipped = !it.flipped) else it }
 
     /** Lưu trạng thái của thẻ hiện tại rồi sang thẻ kế; hết thẻ thì chuyển sang tổng kết. */
