@@ -27,6 +27,7 @@ import com.uit.vocabbuilder.ui.common.factory
 import com.uit.vocabbuilder.ui.detail.WordDetailScreen
 import com.uit.vocabbuilder.ui.detail.WordDetailViewModel
 import com.uit.vocabbuilder.ui.flashcard.FlashcardScreen
+import com.uit.vocabbuilder.ui.flashcard.FlashcardViewModel
 import com.uit.vocabbuilder.ui.quiz.QuizScreen
 import com.uit.vocabbuilder.ui.saved.SavedScreen
 import com.uit.vocabbuilder.ui.saved.SavedViewModel
@@ -87,8 +88,12 @@ fun AppNavigation(
                 onSearchWords = { goTo(Screen.Search.route) },
             )
         }
-        composable(Screen.Flashcard.route) {
-            FlashcardScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
+        composable(Screen.Flashcard.route) { entry ->
+            FlashcardScreen(
+                vm = viewModel(factory = factory { FlashcardViewModel(savedWordRepository) }),
+                speaker = tts,
+                onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
+            )
         }
         composable(Screen.Quiz.route) {
             QuizScreen(viewModel(factory = factory { SavedViewModel(repository) }), tts)
