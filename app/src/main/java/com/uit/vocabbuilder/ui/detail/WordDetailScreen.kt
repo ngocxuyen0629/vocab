@@ -1,6 +1,8 @@
 package com.uit.vocabbuilder.ui.detail
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,45 +14,42 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
@@ -59,6 +58,17 @@ import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.Meaning
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.CircleIconButton
+import com.uit.vocabbuilder.ui.common.GradientBackground
+import com.uit.vocabbuilder.ui.common.GradientButton
+import com.uit.vocabbuilder.ui.common.MessageState
+import com.uit.vocabbuilder.ui.common.Pill
+import com.uit.vocabbuilder.ui.common.SoftCard
+import com.uit.vocabbuilder.ui.common.softShadow
+import com.uit.vocabbuilder.ui.theme.BrandGradient
+import com.uit.vocabbuilder.ui.theme.PhoneticStyle
+import com.uit.vocabbuilder.ui.theme.Pink
+import com.uit.vocabbuilder.ui.theme.Purple
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -98,7 +108,6 @@ private fun DetailMessage.textRes(): Int = when (this) {
     is DetailMessage.FavoriteFailed -> R.string.message_favorite_failed
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WordDetailScreenContent(
     state: WordDetailUiState,
@@ -109,17 +118,11 @@ fun WordDetailScreenContent(
     onToggleFavorite: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    // Scaffold ngoài (MainActivity) đã lo inset hệ thống.
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(state.query) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.detail_back))
-                    }
-                },
-            )
-        },
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
+        topBar = { DetailTopBar(onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(
@@ -141,6 +144,32 @@ fun WordDetailScreenContent(
                 )
             }
         }
+    }
+}
+
+/** Nút quay lại tròn trắng + tiêu đề giữa (Figma 03). */
+@Composable
+private fun DetailTopBar(onBack: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        CircleIconButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.detail_back),
+            onClick = onBack,
+            size = 44.dp,
+            iconSize = 22.dp,
+            container = MaterialTheme.colorScheme.surface,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.softShadow(CircleShape, elevation = 8.dp),
+        )
+        Text(
+            stringResource(R.string.detail_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.align(Alignment.Center),
+        )
     }
 }
 
@@ -184,43 +213,13 @@ private fun ErrorState(query: String, error: LookupError, onRetry: () -> Unit, o
             body = stringResource(R.string.error_unknown_body)
         }
     }
-    MessageState(icon = icon, title = title, body = body) {
+    MessageState(icon = icon, title = title, body = body, modifier = Modifier.fillMaxSize()) {
         if (error == LookupError.NotFound) {
             // Tra lại cùng một từ không giúp gì; cho quay về ô tìm kiếm.
-            Button(onClick = onBack) { Text(stringResource(R.string.detail_search_other)) }
+            GradientButton(stringResource(R.string.detail_search_other), onClick = onBack, height = 48.dp)
         } else {
-            Button(onClick = onRetry) { Text(stringResource(R.string.detail_retry)) }
+            GradientButton(stringResource(R.string.detail_retry), onClick = onRetry, height = 48.dp)
         }
-    }
-}
-
-/** Khung chung cho trạng thái lỗi / trống: icon, tiêu đề, mô tả, nút hành động. */
-@Composable
-private fun MessageState(
-    icon: ImageVector,
-    title: String,
-    body: String,
-    action: @Composable () -> Unit = {},
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        action()
     }
 }
 
@@ -235,13 +234,12 @@ private fun WordContent(
     onToggleFavorite: () -> Unit,
 ) {
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item {
-            WordHeader(detail, isSaved, isFavorite, saving, onSpeak, onToggleSave, onToggleFavorite)
-        }
+        item { WordHero(detail, onSpeak) }
+        item { SaveRow(detail, isSaved, isFavorite, saving, onToggleSave, onToggleFavorite) }
         if (detail.meanings.isEmpty()) {
             item {
                 Text(
@@ -251,92 +249,125 @@ private fun WordContent(
                 )
             }
         }
-        itemsIndexed(detail.meanings) { index, meaning ->
-            if (index > 0) HorizontalDivider(Modifier.padding(bottom = 16.dp))
-            MeaningSection(meaning)
+        items(detail.meanings) { meaning -> MeaningCard(meaning) }
+    }
+}
+
+/** Thẻ gradient: từ, phiên âm và nút phát âm. */
+@Composable
+private fun WordHero(detail: WordDetail, onSpeak: (String) -> Unit) {
+    val shape = MaterialTheme.shapes.large
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .softShadow(shape, elevation = 14.dp)
+            .background(BrandGradient, shape)
+            .padding(horizontal = 22.dp, vertical = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                detail.text,
+                style = MaterialTheme.typography.displaySmall,
+                color = Color.White,
+                fontSize = 34.sp,
+            )
+            detail.phonetic?.let {
+                Text(it, style = PhoneticStyle, fontSize = 17.sp, color = Color.White.copy(alpha = 0.92f))
+            }
         }
+        Spacer(Modifier.width(12.dp))
+        CircleIconButton(
+            icon = AppIcons.VolumeUp,
+            contentDescription = stringResource(R.string.detail_speak, detail.text),
+            onClick = { onSpeak(detail.text) },
+            size = 56.dp,
+            iconSize = 26.dp,
+            container = Color.White,
+            tint = Purple,
+        )
     }
 }
 
 @Composable
-private fun WordHeader(
+private fun SaveRow(
     detail: WordDetail,
     isSaved: Boolean,
     isFavorite: Boolean,
     saving: Boolean,
-    onSpeak: (String) -> Unit,
     onToggleSave: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    Column {
+    val label = stringResource(if (isSaved) R.string.detail_saved else R.string.detail_save)
+    if (isSaved) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(detail.text, style = MaterialTheme.typography.displaySmall)
-                detail.phonetic?.let {
-                    Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            FilledTonalIconButton(onClick = { onSpeak(detail.text) }, modifier = Modifier.size(56.dp)) {
-                Icon(AppIcons.VolumeUp, stringResource(R.string.detail_speak, detail.text))
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        val label = stringResource(if (isSaved) R.string.detail_saved else R.string.detail_save)
-        if (isSaved) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onClick = onToggleSave, enabled = !saving) {
-                    Icon(AppIcons.Bookmark, contentDescription = null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(label)
-                }
+            // Bấm lần nữa để bỏ lưu.
+            Row(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .clickable(enabled = !saving, role = Role.Button, onClick = onToggleSave)
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Bookmark, contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                // Chỉ từ đã lưu mới đánh dấu yêu thích được (setFavorite trả false nếu chưa lưu).
-                IconToggleButton(checked = isFavorite, onCheckedChange = { onToggleFavorite() }, enabled = !saving) {
-                    Icon(
-                        if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = stringResource(
-                            if (isFavorite) R.string.favorite_remove else R.string.favorite_add,
-                            detail.text,
-                        ),
-                        tint = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-        } else {
-            OutlinedButton(onClick = onToggleSave, enabled = !saving && detail.meanings.isNotEmpty()) {
-                Icon(AppIcons.BookmarkBorder, contentDescription = null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(label)
-            }
+            Spacer(Modifier.width(10.dp))
+            // Chỉ từ đã lưu mới đánh dấu yêu thích được (setFavorite trả false nếu chưa lưu).
+            CircleIconButton(
+                icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = stringResource(
+                    if (isFavorite) R.string.favorite_remove else R.string.favorite_add,
+                    detail.text,
+                ),
+                onClick = onToggleFavorite,
+                enabled = !saving,
+                size = 44.dp,
+                iconSize = 22.dp,
+                container = MaterialTheme.colorScheme.surface,
+                tint = if (isFavorite) Pink else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.softShadow(CircleShape, elevation = 6.dp),
+            )
         }
+    } else {
+        GradientButton(
+            text = label,
+            onClick = onToggleSave,
+            enabled = !saving && detail.meanings.isNotEmpty(),
+            height = 44.dp,
+            icon = AppIcons.BookmarkBorder,
+        )
     }
 }
 
 @Composable
-private fun MeaningSection(meaning: Meaning) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = MaterialTheme.shapes.small,
-        ) {
-            Text(
-                meaning.partOfSpeech ?: stringResource(R.string.detail_unknown_part_of_speech),
-                style = MaterialTheme.typography.labelLarge,
-                fontStyle = FontStyle.Italic,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
+private fun MeaningCard(meaning: Meaning) {
+    SoftCard(Modifier.fillMaxWidth()) {
+        Pill(meaning.partOfSpeech ?: stringResource(R.string.detail_unknown_part_of_speech))
         meaning.definitions.forEachIndexed { i, def ->
-            Row {
-                Text("${i + 1}.", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(28.dp))
+            Row(Modifier.padding(top = 12.dp)) {
+                Box(
+                    Modifier
+                        .padding(top = 1.dp)
+                        .size(22.dp)
+                        .background(BrandGradient, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${i + 1}", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.fillMaxWidth()) {
-                    Text(def.text, style = MaterialTheme.typography.bodyLarge)
+                    Text(def.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                     def.example?.let {
                         Text(
                             stringResource(R.string.detail_example, it),
                             style = MaterialTheme.typography.bodyMedium,
                             fontStyle = FontStyle.Italic,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }
@@ -360,46 +391,46 @@ private val previewDetail = WordDetail(
     ),
 )
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun WordDetailSuccessPreview() {
     VocabBuilderTheme {
-        WordDetailScreenContent(
+        GradientBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "hello", lookup = LookupState.Success(previewDetail), isSaved = true, isFavorite = true),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
-        )
+        ) }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun WordDetailLoadingPreview() {
     VocabBuilderTheme {
-        WordDetailScreenContent(
+        GradientBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "hello"),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
-        )
+        ) }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun WordDetailNetworkErrorPreview() {
     VocabBuilderTheme {
-        WordDetailScreenContent(
+        GradientBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "hello", lookup = LookupState.Error(LookupError.Network)),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
-        )
+        ) }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun WordDetailNotFoundPreview() {
     VocabBuilderTheme {
-        WordDetailScreenContent(
+        GradientBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "asdfgh", lookup = LookupState.Error(LookupError.NotFound)),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
-        )
+        ) }
     }
 }

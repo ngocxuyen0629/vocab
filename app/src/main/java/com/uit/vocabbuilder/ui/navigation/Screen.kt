@@ -3,10 +3,7 @@ package com.uit.vocabbuilder.ui.navigation
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.ui.common.AppIcons
@@ -39,8 +36,8 @@ enum class Screen(
     val icon: ImageVector
 ) {
     Search(Routes.SEARCH, R.string.nav_search, Icons.Default.Search),
-    Saved(Routes.SAVED, R.string.nav_saved, Icons.Default.Favorite),
-    Flashcard(Routes.FLASHCARD, R.string.nav_flashcard, Icons.Default.Star),
-    Quiz(Routes.QUIZ, R.string.nav_quiz, Icons.Default.Check),
+    Saved(Routes.SAVED, R.string.nav_saved, AppIcons.Book),
+    Flashcard(Routes.FLASHCARD, R.string.nav_flashcard, AppIcons.Layers),
+    Quiz(Routes.QUIZ, R.string.nav_quiz, AppIcons.CheckBox),
     Statistics(Routes.STATISTICS, R.string.nav_statistics, AppIcons.BarChart)
 }

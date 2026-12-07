@@ -3,10 +3,18 @@
 
     <!-- Bottom navigation -->
     <string name="nav_search">Tra từ</string>
-    <string name="nav_saved">Đã lưu</string>
-    <string name="nav_flashcard">Flashcard</string>
+    <string name="nav_saved">Sổ từ</string>
+    <string name="nav_flashcard">Thẻ lật</string>
     <string name="nav_quiz">Trắc nghiệm</string>
     <string name="nav_statistics">Thống kê</string>
+
+    <!-- Màn Chào mừng (lần đầu mở app) -->
+    <string name="welcome_title">Vocab Builder</string>
+    <string name="welcome_tagline">Tra từ. Lưu từ. Nhớ lâu.</string>
+    <string name="welcome_body">Học từ vựng tiếng Anh mỗi ngày với thẻ lật, trắc nghiệm và thống kê tiến bộ.</string>
+    <string name="welcome_start">Bắt đầu</string>
+    <string name="welcome_has_words">Đã có sổ từ?</string>
+    <string name="welcome_continue">Tiếp tục học</string>
 
     <!-- Home / Search -->
     <string name="search_title">Tra từ điển</string>
@@ -19,11 +27,12 @@
     <string name="search_suggestions">Thử tra</string>
 
     <!-- Word detail -->
+    <string name="detail_title">Chi tiết từ</string>
     <string name="detail_back">Quay lại</string>
     <string name="detail_loading">Đang tra từ…</string>
     <string name="detail_speak">Phát âm %1$s</string>
     <string name="detail_save">Lưu từ</string>
-    <string name="detail_saved">Đã lưu</string>
+    <string name="detail_saved">Đã lưu vào sổ</string>
     <string name="detail_example">Ví dụ: “%1$s”</string>
     <string name="detail_no_definitions">Từ này chưa có định nghĩa nào.</string>
     <string name="detail_retry">Thử lại</string>
@@ -59,12 +68,13 @@
     <!-- Saved words (sổ từ) -->
     <string name="saved_title">Sổ từ vựng</string>
     <string name="saved_count">%1$d từ</string>
-    <string name="saved_search_hint">Tìm trong sổ từ</string>
-    <string name="filter_all">Tất cả (%1$d)</string>
-    <string name="filter_learning">Chưa nhớ (%1$d)</string>
-    <string name="filter_known">Đã biết (%1$d)</string>
-    <string name="filter_favorite">Yêu thích (%1$d)</string>
+    <string name="saved_search_hint">Tìm trong sổ từ…</string>
+    <string name="filter_all">Tất cả</string>
+    <string name="filter_learning">Chưa nhớ</string>
+    <string name="filter_known">Đã biết</string>
+    <string name="filter_favorite">Yêu thích</string>
     <string name="saved_known">Đã biết</string>
+    <string name="saved_learning">Chưa nhớ</string>
     <string name="saved_speak">Phát âm %1$s</string>
     <string name="saved_edit">Sửa %1$s</string>
     <string name="saved_delete">Xóa %1$s</string>
