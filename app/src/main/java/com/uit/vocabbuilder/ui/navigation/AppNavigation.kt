@@ -18,7 +18,6 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.uit.vocabbuilder.R
-import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
@@ -32,7 +31,6 @@ import com.uit.vocabbuilder.ui.flashcard.FlashcardViewModel
 import com.uit.vocabbuilder.ui.quiz.QuizScreen
 import com.uit.vocabbuilder.ui.quiz.QuizViewModel
 import com.uit.vocabbuilder.ui.saved.SavedScreen
-import com.uit.vocabbuilder.ui.saved.SavedViewModel
 import com.uit.vocabbuilder.ui.saved.SavedWordsViewModel
 import com.uit.vocabbuilder.ui.search.SearchScreen
 import com.uit.vocabbuilder.ui.search.SearchViewModel
@@ -46,8 +44,6 @@ fun AppNavigation(
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
     quizRepository: QuizRepository,
-    // Thẻ lật / Trắc nghiệm còn dùng repository cũ; chuyển sang SavedWordRepository.studyWords/distractors ở S4.
-    repository: WordRepository,
     tts: TtsManager,
     modifier: Modifier = Modifier
 ) {

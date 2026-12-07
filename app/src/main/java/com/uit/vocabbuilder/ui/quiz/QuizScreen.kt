@@ -104,7 +104,8 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
             style = MaterialTheme.typography.titleMedium,
         )
         LinearProgressIndicator(
-            progress = { state.index.toFloat() / state.questions.size },
+            // Tính cả câu đang làm (giống Thẻ lật): câu cuối là đầy.
+            progress = { (state.index + 1f) / state.questions.size },
             modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
