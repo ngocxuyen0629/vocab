@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
                         dictionaryRepository = { app.dictionaryRepository },
                         savedWordRepository = app.savedWordRepository,
                         searchHistoryRepository = app.searchHistoryRepository,
-                        repository = app.repository,
+                        quizRepository = app.quizRepository,
                         tts = app.tts,
                         modifier = Modifier.padding(innerPadding)
                     )

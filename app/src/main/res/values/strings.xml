@@ -116,4 +116,21 @@
     <string name="flashcard_no_learning_title">Không còn từ chưa nhớ</string>
     <string name="flashcard_no_learning_body">Bạn đã đánh dấu đã biết hết các từ. Học lại cả sổ để ôn nhé.</string>
     <string name="flashcard_save_failed">Không lưu được trạng thái của từ, vui lòng thử lại</string>
+
+    <!-- Trắc nghiệm (S4 #17) -->
+    <string name="quiz_progress">Câu %1$d / %2$d</string>
+    <string name="quiz_question">Nghĩa của “%1$s” là gì?</string>
+    <string name="quiz_correct">Chính xác!</string>
+    <string name="quiz_wrong">Chưa đúng, đáp án đúng được tô xanh.</string>
+    <string name="quiz_next">Câu tiếp</string>
+    <string name="quiz_finish">Xem kết quả</string>
+    <string name="quiz_result_title">Kết quả</string>
+    <string name="quiz_result_score">%1$d / %2$d</string>
+    <string name="quiz_restart">Làm bài mới</string>
+    <string name="quiz_review_wrong">Các câu sai</string>
+    <string name="quiz_your_answer">Bạn chọn: %1$s</string>
+    <string name="quiz_correct_answer">Đáp án đúng: %1$s</string>
+    <string name="quiz_save_failed">Không lưu được kết quả vào lịch sử.</string>
+    <string name="quiz_not_enough_title">Chưa đủ từ để làm trắc nghiệm</string>
+    <string name="quiz_same_meaning">Các từ trong sổ đều cùng nghĩa nên chưa tạo được đáp án sai. Hãy lưu thêm từ có nghĩa khác.</string>
 </resources>
