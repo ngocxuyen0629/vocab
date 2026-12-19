@@ -45,6 +45,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -61,6 +62,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -393,7 +400,6 @@ private fun WordCard(
             IconToggleButton(
                 checked = word.isFavorite,
                 onCheckedChange = { onToggleFavorite() },
-                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
                     if (word.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -416,9 +422,10 @@ private fun WordCard(
             )
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            KnownToggle(word.isKnown, onToggleKnown)
+            KnownToggle(word.text, word.isKnown, onToggleKnown)
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Mỗi nút chiếm vùng bấm 48dp (vòng tròn 36dp ở giữa) nên không cần thêm khoảng cách.
+            Row {
                 CircleIconButton(AppIcons.VolumeUp, stringResource(R.string.saved_speak, word.text), onSpeak, size = 36.dp)
                 CircleIconButton(Icons.Outlined.Edit, stringResource(R.string.saved_edit, word.text), onEdit, size = 36.dp)
                 CircleIconButton(Icons.Outlined.Delete, stringResource(R.string.saved_delete, word.text), onDelete, size = 36.dp)
@@ -429,14 +436,24 @@ private fun WordCard(
 
 /** "Đã biết" (xanh, có dấu tích) / "Chưa nhớ" (xám); bấm để đổi. */
 @Composable
-private fun KnownToggle(known: Boolean, onToggle: () -> Unit) {
+private fun KnownToggle(word: String, known: Boolean, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // TalkBack đọc tên cố định "Đã biết <từ>" kèm trạng thái bật/tắt; chữ "Chưa nhớ" chỉ để nhìn.
+    val description = stringResource(R.string.saved_known_toggle, word)
     Row(
         Modifier
+            .minimumInteractiveComponentSize()
             .height(32.dp)
             .clip(RoundedCornerShape(50))
             .background(if (known) colors.tertiaryContainer else colors.surfaceVariant)
-            .toggleable(value = known, role = Role.Checkbox, onValueChange = { onToggle() })
+            // Đặt trước toggleable để thay semantics của nó (và của chữ bên trong) bằng bộ dưới đây.
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Switch
+                toggleableState = ToggleableState(known)
+                onClick { onToggle(); true }
+            }
+            .toggleable(value = known, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

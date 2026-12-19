@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,7 +98,7 @@ fun GradientButton(
     val shape = RoundedCornerShape(50)
     Box(
         modifier
-            .height(height)
+            .heightIn(min = height)
             .alpha(if (enabled) 1f else 0.45f)
             .softShadow(shape, elevation = if (enabled) 10.dp else 0.dp)
             .clip(shape)
@@ -107,20 +109,27 @@ fun GradientButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (showArrow) Arrangement.SpaceBetween else Arrangement.Center,
-            modifier = Modifier.padding(start = if (showArrow) 24.dp else 16.dp, end = if (showArrow) 8.dp else 16.dp),
+            modifier = Modifier.padding(
+                start = if (showArrow) 24.dp else 12.dp,
+                end = if (showArrow) 8.dp else 12.dp,
+                top = 6.dp,
+                bottom = 6.dp,
+            ),
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
             }
+            // Màn hẹp / chữ lớn: nhãn xuống 2 dòng (nút cao lên) thay vì bị cắt "Trắc ngh…".
             Text(
                 text,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = if (height >= 56.dp) 17.sp else 15.sp,
                 style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
+                maxLines = if (showArrow) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
                 modifier = if (showArrow) Modifier.weight(1f) else Modifier,
             )
             if (showArrow) {
@@ -150,8 +159,10 @@ fun CircleIconButton(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     enabled: Boolean = true,
 ) {
+    // Giữ vòng tròn [size] nhưng vùng bấm tối thiểu 48dp (khuyến nghị accessibility).
     Box(
         modifier
+            .minimumInteractiveComponentSize()
             .size(size)
             .clip(CircleShape)
             .background(container)

@@ -75,6 +75,7 @@
     <string name="filter_favorite">Yêu thích</string>
     <string name="saved_known">Đã biết</string>
     <string name="saved_learning">Chưa nhớ</string>
+    <string name="saved_known_toggle">Đã biết %1$s</string>
     <string name="saved_speak">Phát âm %1$s</string>
     <string name="saved_edit">Sửa %1$s</string>
     <string name="saved_delete">Xóa %1$s</string>

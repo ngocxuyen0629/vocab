@@ -32,11 +32,16 @@ class MainActivity : ComponentActivity() {
         val welcome = WelcomePrefs(this)
         setContent {
             VocabBuilderTheme {
-                var showWelcome by rememberSaveable { mutableStateOf(!welcome.isDone) }
+                // null = đang kiểm tra (prefs + sổ từ, chạy nền); chỉ vẽ nền trong lúc chờ.
+                var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(Unit) {
+                    if (showWelcome == null) showWelcome = welcome.shouldShow(app.savedWordRepository)
+                }
                 // Tab mở ngay sau màn Chào mừng; null = tab mặc định (Tra từ).
                 var startTab by rememberSaveable { mutableStateOf<String?>(null) }
-                if (showWelcome) {
-                    WelcomeScreen(
+                when (showWelcome) {
+                    null -> GradientBackground(Modifier.fillMaxSize()) {}
+                    true -> WelcomeScreen(
                         onStart = {
                             welcome.markDone()
                             showWelcome = false
@@ -47,8 +52,7 @@ class MainActivity : ComponentActivity() {
                             showWelcome = false
                         },
                     )
-                } else {
-                    MainContent(app, startTab, onStartTabOpened = { startTab = null })
+                    false -> MainContent(app, startTab, onStartTabOpened = { startTab = null })
                 }
             }
         }

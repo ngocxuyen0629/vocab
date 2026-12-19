@@ -50,7 +50,7 @@ fun BottomNavigationBar(
             .fillMaxWidth()
             .softShadow(shape, elevation = 16.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            .background(MaterialTheme.colorScheme.surface)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 8.dp, vertical = 10.dp)
             .selectableGroup(),
