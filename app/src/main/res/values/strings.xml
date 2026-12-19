@@ -8,8 +8,6 @@
     <string name="nav_quiz">Trắc nghiệm</string>
     <string name="nav_statistics">Thống kê</string>
 
-    <string name="placeholder_statistics">Màn hình Thống kê (sắp ra mắt)</string>
-
     <!-- Home / Search -->
     <string name="search_title">Tra từ điển</string>
     <string name="search_subtitle">Tra phiên âm, nghĩa và ví dụ của từ tiếng Anh</string>
@@ -133,4 +131,33 @@
     <string name="quiz_save_failed">Không lưu được kết quả vào lịch sử.</string>
     <string name="quiz_not_enough_title">Chưa đủ từ để làm trắc nghiệm</string>
     <string name="quiz_same_meaning">Các từ trong sổ đều cùng nghĩa nên chưa tạo được đáp án sai. Hãy lưu thêm từ có nghĩa khác.</string>
+
+    <!-- Thống kê (S4 #18) -->
+    <string name="stats_title">Thống kê</string>
+    <string name="stats_notebook">Sổ từ</string>
+    <string name="stats_words">Từ</string>
+    <string name="stats_known">Đã biết</string>
+    <string name="stats_learning">Chưa nhớ</string>
+    <string name="stats_favorite">Yêu thích</string>
+    <string name="stats_known_ratio">Đã thuộc %1$d%% số từ trong sổ</string>
+    <string name="stats_quiz">Trắc nghiệm</string>
+    <string name="stats_sessions">Bài đã làm</string>
+    <string name="stats_accuracy">Tỉ lệ đúng</string>
+    <string name="stats_words_practiced">Từ đã luyện</string>
+    <string name="stats_answers">Đúng %1$d / %2$d câu</string>
+    <string name="stats_last">Lần gần nhất: %1$s</string>
+    <string name="stats_weak_words">Từ hay sai</string>
+    <string name="stats_wrong_of">Sai %1$d / %2$d lần</string>
+    <string name="stats_history">Lịch sử bài làm</string>
+    <string name="stats_no_quiz">Chưa có bài trắc nghiệm nào. Làm một bài để xem thống kê nhé.</string>
+    <string name="stats_start_quiz">Làm trắc nghiệm</string>
+    <string name="stats_clear_title">Xóa lịch sử trắc nghiệm?</string>
+    <string name="stats_clear_body">Tất cả bài đã làm và thống kê trắc nghiệm sẽ bị xóa. Sổ từ vẫn giữ nguyên.</string>
+    <string name="stats_session_title">Xem lại bài làm</string>
+    <string name="stats_session_missing">Bài này không còn trong lịch sử.</string>
+    <string name="stats_score">%1$d / %2$d</string>
+    <string name="stats_answer_right">Câu %1$d: %2$s ✓</string>
+    <string name="stats_answer_wrong">Câu %1$d: %2$s ✗</string>
+    <string name="stats_your_answer">Bạn chọn: %1$s</string>
+    <string name="stats_correct_answer">Đáp án đúng: %1$s</string>
 </resources>
