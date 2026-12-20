@@ -124,6 +124,8 @@
     <string name="flashcard_empty_body">Lưu vài từ vào sổ rồi quay lại đây để học bằng thẻ lật.</string>
     <string name="flashcard_no_learning_title">Không còn từ chưa nhớ</string>
     <string name="flashcard_no_learning_body">Bạn đã đánh dấu đã biết hết các từ. Học lại cả sổ để ôn nhé.</string>
+    <string name="flashcard_scheduled">Ôn theo lịch: các từ đã đến hạn</string>
+    <string name="flashcard_extra_practice">Chưa có từ đến hạn, học thêm ngẫu nhiên</string>
     <string name="flashcard_save_failed">Không lưu được trạng thái của từ, vui lòng thử lại</string>
 
     <!-- Trắc nghiệm (S4 #17) -->

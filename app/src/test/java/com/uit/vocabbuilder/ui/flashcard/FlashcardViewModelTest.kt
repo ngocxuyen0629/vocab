@@ -112,4 +112,39 @@ class FlashcardViewModelTest {
         vm.onSaveFailedShown()
         assertFalse(vm.saveFailed.value)
     }
+
+    @Test
+    fun `session starts with due words and marks them as scheduled`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, cat))
+        repo.dueTexts = setOf("cat")
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+
+        assertEquals(listOf("cat"), vm.studying().cards.map { it.text })
+        assertTrue(vm.studying().scheduled)
+    }
+
+    @Test
+    fun `nothing due falls back to extra practice over the whole notebook`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, cat))
+        repo.dueTexts = emptySet()
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+
+        assertEquals(setOf("apple", "cat"), vm.studying().cards.map { it.text }.toSet())
+        assertFalse(vm.studying().scheduled)
+    }
+
+    @Test
+    fun `marking records a review for the card`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple))
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+
+        vm.flip()
+        vm.mark(known = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf("apple" to false), repo.reviews)
+    }
 }

@@ -26,6 +26,8 @@ sealed interface FlashcardState {
         val learning: Int = 0,
         /** Đang ghi trạng thái của thẻ hiện tại: khóa 2 nút để không bấm 2 lần. */
         val saving: Boolean = false,
+        /** true: các thẻ là từ đã đến hạn ôn; false: chưa có từ nào đến hạn nên học thêm ngẫu nhiên. */
+        val scheduled: Boolean = false,
     ) : FlashcardState {
         val card: Word get() = cards[index]
     }
@@ -34,8 +36,11 @@ sealed interface FlashcardState {
 }
 
 /**
- * Một lượt Thẻ lật: lấy ảnh chụp ngẫu nhiên tối đa [SESSION_SIZE] từ ([SavedWordRepository.studyWords]),
- * lật thẻ rồi đánh dấu "đã biết" / "chưa nhớ"; mỗi lần đánh dấu được lưu ngay vào sổ từ.
+ * Một lượt Thẻ lật: lật thẻ rồi đánh dấu "đã biết" / "chưa nhớ"; mỗi lần đánh dấu được lưu ngay
+ * vào sổ từ cùng lịch ôn kế tiếp ([SavedWordRepository.review]).
+ *
+ * Lượt đầu tiên (và "Học lại") ưu tiên từ đã đến hạn ôn ([SavedWordRepository.dueWords]); không có từ nào
+ * đến hạn thì học thêm tối đa [SESSION_SIZE] từ ngẫu nhiên ([SavedWordRepository.studyWords]).
  */
 class FlashcardViewModel(private val repo: SavedWordRepository) : ViewModel() {
 
@@ -55,8 +60,14 @@ class FlashcardViewModel(private val repo: SavedWordRepository) : ViewModel() {
     fun start(filter: WordFilter) {
         _state.value = FlashcardState.Loading
         viewModelScope.launch {
-            val cards = repo.studyWords(filter, SESSION_SIZE)
-            _state.value = if (cards.isEmpty()) FlashcardState.Empty(filter) else FlashcardState.Studying(cards)
+            // Chỉ "Học lại" cả sổ mới theo lịch; "Ôn từ chưa nhớ" giữ nguyên là bộ lọc theo trạng thái.
+            val due = if (filter == WordFilter.ALL) repo.dueWords(SESSION_SIZE) else emptyList()
+            val cards = due.ifEmpty { repo.studyWords(filter, SESSION_SIZE) }
+            _state.value = if (cards.isEmpty()) {
+                FlashcardState.Empty(filter)
+            } else {
+                FlashcardState.Studying(cards, scheduled = due.isNotEmpty())
+            }
         }
     }
 
@@ -78,7 +89,7 @@ class FlashcardViewModel(private val repo: SavedWordRepository) : ViewModel() {
         _state.value = current.copy(saving = true)
         viewModelScope.launch {
             // Không lưu được thì vẫn đi tiếp để không kẹt lượt học, nhưng báo cho người dùng biết.
-            if (!repo.setKnown(current.card.text, known)) _saveFailed.value = true
+            if (!repo.review(current.card.text, known)) _saveFailed.value = true
             val known2 = current.known + if (known) 1 else 0
             val learning2 = current.learning + if (known) 0 else 1
             val next = current.index + 1
