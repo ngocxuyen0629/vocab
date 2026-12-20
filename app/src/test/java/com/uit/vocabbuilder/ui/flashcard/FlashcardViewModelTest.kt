@@ -2,6 +2,7 @@ package com.uit.vocabbuilder.ui.flashcard
 
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordFilter
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -146,5 +147,27 @@ class FlashcardViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("apple" to false), repo.reviews)
+    }
+
+    @Test
+    fun `a saved review counts as studying today, a failed one does not`() = runTest(dispatcher) {
+        var recorded = 0
+        val streak = object : StudyStreak {
+            override fun current() = 0
+            override fun recordStudy() { recorded++ }
+        }
+        val ok = FlashcardViewModel(FakeSavedWordRepository(listOf(apple)), streak)
+        advanceUntilIdle()
+        ok.flip()
+        ok.mark(known = true)
+        advanceUntilIdle()
+        assertEquals(1, recorded)
+
+        val broken = FlashcardViewModel(FakeSavedWordRepository(listOf(apple), failWrites = true), streak)
+        advanceUntilIdle()
+        broken.flip()
+        broken.mark(known = true)
+        advanceUntilIdle()
+        assertEquals(1, recorded)
     }
 }

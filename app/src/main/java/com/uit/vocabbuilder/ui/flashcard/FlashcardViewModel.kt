@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,10 @@ sealed interface FlashcardState {
  * Lượt đầu tiên (và "Học lại") ưu tiên từ đã đến hạn ôn ([SavedWordRepository.dueWords]); không có từ nào
  * đến hạn thì học thêm tối đa [SESSION_SIZE] từ ngẫu nhiên ([SavedWordRepository.studyWords]).
  */
-class FlashcardViewModel(private val repo: SavedWordRepository) : ViewModel() {
+class FlashcardViewModel(
+    private val repo: SavedWordRepository,
+    private val streak: StudyStreak = StudyStreak.None,
+) : ViewModel() {
 
     private val _state = MutableStateFlow<FlashcardState>(FlashcardState.Loading)
     val state: StateFlow<FlashcardState> = _state.asStateFlow()
@@ -89,7 +93,7 @@ class FlashcardViewModel(private val repo: SavedWordRepository) : ViewModel() {
         _state.value = current.copy(saving = true)
         viewModelScope.launch {
             // Không lưu được thì vẫn đi tiếp để không kẹt lượt học, nhưng báo cho người dùng biết.
-            if (!repo.review(current.card.text, known)) _saveFailed.value = true
+            if (!repo.review(current.card.text, known)) _saveFailed.value = true else streak.recordStudy()
             val known2 = current.known + if (known) 1 else 0
             val learning2 = current.learning + if (known) 0 else 1
             val next = current.index + 1
