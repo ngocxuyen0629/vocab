@@ -49,6 +49,53 @@ erDiagram
 | `search_history` | `SearchHistoryEntity` | `SearchHistoryDao` | `SearchHistoryRepository` |
 | `quiz_sessions`, `quiz_answers` | `QuizSessionEntity`, `QuizAnswerEntity` | `QuizDao` | `QuizRepository` |
 
+### Cột
+
+`N` = cho phép NULL. Thời gian là epoch mili giây; cờ là 0/1.
+
+| Bảng | Cột | Kiểu | N | Ý nghĩa |
+|------|-----|------|---|---------|
+| `saved_words` | `id` | INTEGER | | Khóa chính tự tăng |
+| | `word` | TEXT | | Từ đã chuẩn hóa, duy nhất |
+| | `phonetic` | TEXT | N | Phiên âm, vd. `/rɪˈzɪliənt/` |
+| | `partOfSpeech` | TEXT | N | Loại từ theo API, vd. `adjective` |
+| | `definition` | TEXT | | Nghĩa đã lưu, người dùng sửa được |
+| | `example` | TEXT | N | Câu ví dụ, người dùng sửa được |
+| | `audioUrl` | TEXT | N | Để dành, chưa dùng |
+| | `isFavorite` | INTEGER | | Yêu thích, mặc định 0 |
+| | `isKnown` | INTEGER | | 1 đã biết, 0 chưa nhớ (mặc định) |
+| | `createdAt` | INTEGER | | Lúc lưu, dùng để sắp xếp |
+| `search_history` | `word` | TEXT | | Khóa chính, từ đã chuẩn hóa |
+| | `searchedAt` | INTEGER | | Lần tra gần nhất |
+| `quiz_sessions` | `id` | INTEGER | | Khóa chính tự tăng |
+| | `startedAt`, `finishedAt` | INTEGER | | Lúc bắt đầu và lúc làm xong |
+| | `totalQuestions`, `correctCount` | INTEGER | | Số câu và số câu đúng |
+| `quiz_answers` | `id` | INTEGER | | Khóa chính tự tăng |
+| | `sessionId` | INTEGER | | Phiên chứa câu này (khóa ngoại, CASCADE) |
+| | `position` | INTEGER | | Thứ tự câu, từ 0 |
+| | `word` | TEXT | | Từ được hỏi, đã chuẩn hóa |
+| | `chosenAnswer`, `correctAnswer` | TEXT | | Nghĩa đã chọn và nghĩa đúng |
+| | `isCorrect` | INTEGER | | 1 nếu hai nghĩa trên bằng nhau |
+
+### Index
+
+| Index | Cột | Để làm gì |
+|-------|-----|-----------|
+| `index_saved_words_word` (unique) | `word` | Chống lưu trùng, tìm theo từ |
+| `index_search_history_searchedAt` | `searchedAt` | Lấy lịch sử mới nhất, cắt bớt dòng cũ |
+| `index_quiz_answers_sessionId_position` (unique) | `sessionId`, `position` | Lấy câu trả lời của một phiên, chặn trùng vị trí |
+
+### Màn hình dùng dữ liệu nào
+
+| Màn | Đọc | Ghi |
+|-----|-----|-----|
+| Tra từ | `SearchHistoryRepository.recent` | `delete`, `clear` |
+| Chi tiết từ | `isSaved`, `isFavorite`, `findSaved` (khi mất mạng) | `save`, `delete`, `setFavorite`, `SearchHistoryRepository.record` |
+| Sổ từ vựng | `search`, `counts` | `update`, `delete`, `setFavorite`, `setKnown` |
+| Thẻ lật | `studyWords` | `setKnown` |
+| Trắc nghiệm | `studyWords`, `distractors` | `QuizRepository.saveSession` |
+| Thống kê | `counts`, `stats`, `weakWords`, `sessions`, `sessionDetail` | `clearHistory` |
+
 ## Quy tắc
 
 - **Khóa của từ** là `word` đã chuẩn hóa `trim().lowercase()`, làm ở một chỗ (`normalizeWord` trong
@@ -91,6 +138,21 @@ erDiagram
 - **Migration v1 → v2** gộp các từ trùng khác hoa thường (giữ dòng lưu sớm nhất) rồi đổi `word` về
   `lower(trim(word))`. `lower()` của SQLite chỉ đổi chữ ASCII, đủ cho từ tiếng Anh.
 - **Migration v2 → v3** chỉ thêm cột `isKnown INTEGER NOT NULL DEFAULT 0`; dữ liệu cũ giữ nguyên.
+
+## Test
+
+Chạy trên JVM bằng Robolectric với DB trong bộ nhớ (`inMemoryDb()` trong `data/TestDb.kt`), không cần emulator:
+
+```
+./gradlew testDebugUnitTest
+```
+
+| Test | Kiểm tra |
+|------|----------|
+| `WordDaoTest`, `SearchHistoryDaoTest`, `QuizDaoTest` | Câu SQL: thứ tự, lọc, giới hạn, unique, khóa ngoại, CASCADE, bảng rỗng |
+| `SavedWordRepositoryImplTest`, `SearchHistoryRepositoryImplTest`, `QuizRepositoryImplTest` | Chuẩn hóa từ, chấm điểm, `Clock`, transaction, lỗi DB không ném ra ngoài |
+| `MigrationTest` | Nâng từ v1 và v2 lên bản hiện tại mà không mất dữ liệu |
+| `DemoSeederTest` (`src/testDebug`) | Số liệu của [bộ dữ liệu demo](demo-data.md) |
 
 ## Đổi schema
 
