@@ -21,6 +21,10 @@ import retrofit2.converter.gson.GsonConverterFactory
 class VocabApp : Application() {
     // DI thủ công đơn giản; có thể thay bằng Hilt sau.
 
+    /** Chỉ để bộ nạp dữ liệu demo (src/debug) dùng chung kết nối; màn hình luôn đi qua repository. */
+    internal lateinit var database: AppDatabase
+        private set
+
     /** Bản cũ, UI hiện còn dùng; bỏ khi các màn chuyển sang interface trong domain. */
     lateinit var repository: WordRepository
         private set
@@ -53,6 +57,7 @@ class VocabApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val db = AppDatabase.create(this)
+        database = db
         repository = WordRepository(api, db.wordDao())
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())

@@ -90,6 +90,13 @@ class MigrationTest {
                     "VALUES ('apple', 'a fruit', 1, 100), ('cat', 'an animal', 0, 200)",
             )
             db.execSQL("INSERT INTO search_history (word, searchedAt) VALUES ('apple', 50)")
+            db.execSQL(
+                "INSERT INTO quiz_sessions (id, startedAt, finishedAt, totalQuestions, correctCount) VALUES (1, 10, 20, 1, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO quiz_answers (sessionId, position, word, chosenAnswer, correctAnswer, isCorrect) " +
+                    "VALUES (1, 0, 'apple', 'an animal', 'a fruit', 0)",
+            )
             db.version = 2
         }
 
@@ -107,6 +114,11 @@ class MigrationTest {
             val repo = SavedWordRepositoryImpl(db.wordDao())
             assertTrue(repo.setKnown("cat", true))
             assertEquals(1, repo.counts.first().known)
+
+            // Lịch sử quiz còn nguyên, và khóa ngoại CASCADE vẫn hoạt động sau khi nâng version.
+            assertEquals("apple", db.quizDao().observeSessionWithAnswers(1).first()!!.answers.single().word)
+            db.quizDao().clearAll()
+            assertTrue(db.quizDao().observeWeakWords(10).first().isEmpty())
         } finally {
             db.close()
         }

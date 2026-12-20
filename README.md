@@ -59,6 +59,9 @@ Dòng lệnh (dùng Gradle wrapper, không cần cài Gradle):
 ./gradlew lintDebug            # lint
 ./gradlew testDebugUnitTest    # unit test
 ```
+Nạp dữ liệu mẫu để demo (40 từ, lịch sử tra, 3 bài trắc nghiệm): xem [docs/demo-data.md](docs/demo-data.md).
+Schema và test của database: xem [docs/database-schema.md](docs/database-schema.md).
+
 `local.properties` (đường dẫn Android SDK) do Android Studio tự tạo, **không commit**.
 
 ## Quy ước Git
