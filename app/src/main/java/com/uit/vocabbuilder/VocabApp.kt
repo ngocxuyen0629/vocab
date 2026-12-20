@@ -3,6 +3,7 @@ package com.uit.vocabbuilder
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
+import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
@@ -48,12 +49,14 @@ class VocabApp : Application() {
             .create(DictionaryApi::class.java)
     }
 
-    val dictionaryRepository: DictionaryRepository by lazy { DictionaryRepositoryImpl(api) }
+    lateinit var dictionaryRepository: DictionaryRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
         val db = AppDatabase.create(this)
         repository = WordRepository(api, db.wordDao())
+        dictionaryRepository = CachedDictionaryRepository(DictionaryRepositoryImpl(api), db.wordCacheDao())
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())
