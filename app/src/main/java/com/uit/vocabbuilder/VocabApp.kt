@@ -6,6 +6,7 @@ import com.uit.vocabbuilder.data.remote.api.DictionaryApi
 import com.uit.vocabbuilder.data.remote.api.SuggestionApi
 import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.PrefsStudyStreak
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
@@ -16,6 +17,7 @@ import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.tts.TtsManager
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -35,6 +37,8 @@ class VocabApp : Application() {
     lateinit var quizRepository: QuizRepository
         private set
     lateinit var tts: TtsManager
+        private set
+    lateinit var studyStreak: StudyStreak
         private set
 
     // Timeout rõ ràng để mạng treo báo lỗi (LookupError.Network) thay vì chờ vô hạn.
@@ -70,5 +74,6 @@ class VocabApp : Application() {
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())
         tts = TtsManager(this)
+        studyStreak = PrefsStudyStreak(getSharedPreferences("study_streak", MODE_PRIVATE))
     }
 }

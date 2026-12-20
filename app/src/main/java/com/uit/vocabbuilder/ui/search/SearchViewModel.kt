@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.uit.vocabbuilder.domain.model.SearchRecord
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.domain.study.WordOfDay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,9 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Phần "hôm nay" của màn Tra từ. */
+data class HomeHighlights(val wordOfDay: String, val streakDays: Int)
+
 /**
  * Lịch sử tra trên màn Tra từ. Việc **ghi** lịch sử nằm ở WordDetailViewModel (khi tra thành công),
  * nên ở đây chỉ hiển thị, xóa một dòng và xóa tất cả.
@@ -24,7 +29,20 @@ import kotlinx.coroutines.launch
 class SearchViewModel(
     private val repo: SearchHistoryRepository,
     private val suggestionRepo: WordSuggestionRepository,
+    private val streak: StudyStreak = StudyStreak.None,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+
+    private val _highlights = MutableStateFlow(computeHighlights())
+
+    /** Từ của ngày và chuỗi ngày học; gọi [refresh] khi màn hiện lại vì cả hai đổi theo ngày. */
+    val highlights: StateFlow<HomeHighlights> = _highlights
+
+    fun refresh() {
+        _highlights.value = computeHighlights()
+    }
+
+    private fun computeHighlights() = HomeHighlights(WordOfDay.forTime(now()), streak.current())
 
     private val query = MutableStateFlow("")
 

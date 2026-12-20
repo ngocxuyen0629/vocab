@@ -1,6 +1,8 @@
 package com.uit.vocabbuilder.ui.search
 
 import com.uit.vocabbuilder.domain.model.SearchRecord
+import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.domain.study.WordOfDay
 import com.uit.vocabbuilder.ui.FakeSearchHistoryRepository
 import com.uit.vocabbuilder.ui.FakeSuggestionRepository
 import kotlinx.coroutines.Dispatchers
@@ -80,5 +82,26 @@ class SearchViewModelTest {
         vm.onQueryChange("")
         advanceUntilIdle()
         assertEquals(emptyList<String>(), vm.suggestions.value)
+    }
+
+    @Test
+    fun `highlights show the word of the day and the study streak`() = runTest(dispatcher) {
+        var today = 20_000L * 24 * 60 * 60 * 1000
+        var days = 3
+        val streak = object : StudyStreak {
+            override fun current() = days
+            override fun recordStudy() = Unit
+        }
+        val vm = SearchViewModel(FakeSearchHistoryRepository(), FakeSuggestionRepository(), streak) { today }
+        val first = vm.highlights.value
+        assertEquals(3, first.streakDays)
+        assertTrue(first.wordOfDay in WordOfDay.WORDS)
+
+        today += 24 * 60 * 60 * 1000
+        days = 4
+        assertEquals("không tự đổi cho tới khi refresh", first, vm.highlights.value)
+        vm.refresh()
+        assertEquals(4, vm.highlights.value.streakDays)
+        assertTrue(vm.highlights.value.wordOfDay != first.wordOfDay)
     }
 }

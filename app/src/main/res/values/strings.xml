@@ -24,6 +24,10 @@
     <string name="search_clear">Xóa nội dung</string>
     <string name="search_error_empty">Vui lòng nhập một từ</string>
     <string name="search_error_invalid">Chỉ nhập chữ cái tiếng Anh (có thể kèm dấu cách, - hoặc \')</string>
+    <string name="home_word_of_day">Từ của ngày</string>
+    <string name="home_streak">Chuỗi ngày học</string>
+    <string name="home_streak_days">🔥 %1$d ngày</string>
+    <string name="home_streak_none">Học hôm nay để bắt đầu</string>
     <string name="search_suggestions">Thử tra</string>
 
     <!-- Word detail -->

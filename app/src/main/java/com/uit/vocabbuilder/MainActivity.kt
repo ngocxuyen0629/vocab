@@ -85,6 +85,7 @@ private fun MainContent(app: VocabApp, startTab: String?, onStartTabOpened: () -
                 savedWordRepository = app.savedWordRepository,
                 searchHistoryRepository = app.searchHistoryRepository,
                 suggestionRepository = app.suggestionRepository,
+                studyStreak = app.studyStreak,
                 quizRepository = app.quizRepository,
                 tts = app.tts,
                 modifier = Modifier.padding(innerPadding)
