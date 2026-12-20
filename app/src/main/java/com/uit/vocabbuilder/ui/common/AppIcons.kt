@@ -50,6 +50,26 @@ internal object AppIcons {
         )
     }
 
+    val Book: ImageVector by lazy {
+        icon(
+            "Filled.Book",
+            "M18,2H6c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM6,4h5v8l-2.5,-1.5L6,12V4z",
+        )
+    }
+    val Layers: ImageVector by lazy {
+        icon(
+            "Filled.Layers",
+            "M11.99,18.54l-7.37,-5.73L3,14.07l9,7 9,-7 -1.63,-1.27 -7.38,5.74zM12,16l7.36,-5.73L21,9l-9,-7 -9,7 1.63,1.27L12,16z",
+        )
+    }
+    val CheckBox: ImageVector by lazy {
+        icon(
+            "Filled.CheckBox",
+            "M19,3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.11,0 2,-0.9 2,-2V5c0,-1.1 -0.89,-2 -2,-2z" +
+                "M10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z",
+        )
+    }
+
     private fun icon(name: String, pathData: String, autoMirror: Boolean = false) =
         ImageVector.Builder(
             name = name,

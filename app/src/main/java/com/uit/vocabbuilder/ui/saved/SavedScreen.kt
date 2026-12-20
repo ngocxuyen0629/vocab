@@ -1,6 +1,7 @@
 package com.uit.vocabbuilder.ui.saved
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,23 +19,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -47,6 +45,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,15 +57,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
@@ -72,8 +81,19 @@ import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.CircleIconButton
+import com.uit.vocabbuilder.ui.common.GradientBackground
+import com.uit.vocabbuilder.ui.common.GradientButton
+import com.uit.vocabbuilder.ui.common.MessageState
+import com.uit.vocabbuilder.ui.common.Pill
+import com.uit.vocabbuilder.ui.common.SoftCard
 import com.uit.vocabbuilder.ui.common.StudyRules
+import com.uit.vocabbuilder.ui.common.softShadow
+import com.uit.vocabbuilder.ui.theme.BrandGradient
+import com.uit.vocabbuilder.ui.theme.PhoneticStyle
+import com.uit.vocabbuilder.ui.theme.Pink
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import com.uit.vocabbuilder.ui.theme.WarmGradient
 
 @Composable
 fun SavedScreen(
@@ -162,26 +182,26 @@ fun SavedScreenContent(
     // Scaffold ngoài (MainActivity) đã lo inset hệ thống; ở đây chỉ cần chỗ cho snackbar.
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
         ) {
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.saved_title), style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.width(8.dp))
-                Text(
+                Spacer(Modifier.width(10.dp))
+                Pill(
                     stringResource(R.string.saved_count, state.counts.total),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    container = MaterialTheme.colorScheme.surface,
+                    content = MaterialTheme.colorScheme.primary,
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             SearchField(state.query, onQueryChange)
             FilterRow(state.filter, state.counts, onFilterChange)
             if (StudyRules.canFlashcard(state.counts)) {
@@ -191,14 +211,15 @@ fun SavedScreenContent(
             Box(Modifier.fillMaxSize()) {
                 when (val list = state.list) {
                     SavedListState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    SavedListState.NoWords -> EmptyState(
+                    SavedListState.NoWords -> MessageState(
                         icon = AppIcons.BookmarkBorder,
                         title = stringResource(R.string.saved_empty_title),
                         body = stringResource(R.string.saved_empty_body),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Button(onClick = onSearchWords) { Text(stringResource(R.string.saved_empty_action)) }
+                        GradientButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp)
                     }
-                    SavedListState.NoMatches -> EmptyState(
+                    SavedListState.NoMatches -> MessageState(
                         icon = Icons.Default.Search,
                         title = stringResource(R.string.saved_no_match_title),
                         body = if (state.query.isNotBlank()) {
@@ -206,12 +227,13 @@ fun SavedScreenContent(
                         } else {
                             stringResource(R.string.saved_no_match_filter)
                         },
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Button(onClick = onClearFilters) { Text(stringResource(R.string.saved_clear_filters)) }
+                        GradientButton(stringResource(R.string.saved_clear_filters), onClick = onClearFilters, height = 48.dp)
                     }
                     is SavedListState.Content -> LazyColumn(
-                        contentPadding = PaddingValues(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(list.words, key = { it.text }) { word ->
@@ -261,7 +283,8 @@ fun SavedScreenContent(
 
 @Composable
 private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    OutlinedTextField(
+    val shape = RoundedCornerShape(20.dp)
+    TextField(
         value = query,
         onValueChange = onQueryChange,
         placeholder = { Text(stringResource(R.string.saved_search_hint)) },
@@ -279,7 +302,18 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
             autoCorrectEnabled = false,
             imeAction = ImeAction.Search,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .softShadow(shape, elevation = 8.dp),
     )
 }
 
@@ -290,15 +324,42 @@ private fun FilterRow(selected: WordFilter, counts: WordCounts, onFilterChange: 
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(vertical = 8.dp),
+            .padding(vertical = 14.dp),
     ) {
         WordFilter.entries.forEach { filter ->
-            FilterChip(
+            FilterPill(
+                label = stringResource(filter.labelRes()),
+                count = counts.of(filter),
                 selected = filter == selected,
                 onClick = { onFilterChange(filter) },
-                label = { Text(stringResource(filter.labelRes(), counts.of(filter))) },
             )
         }
+    }
+}
+
+/** Chip lọc: đang chọn thì nền gradient chữ trắng, còn lại nền trắng; số đếm nhạt hơn tên. */
+@Composable
+private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val textColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .height(38.dp)
+            .clip(shape)
+            .then(
+                if (selected) Modifier.background(BrandGradient) else Modifier.background(MaterialTheme.colorScheme.surface)
+            )
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = textColor)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "$count",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -321,69 +382,90 @@ private fun WordCard(
     onDelete: () -> Unit,
 ) {
     // Bấm vào thẻ để mở màn Chi tiết (#10); các nút bên trong vẫn nhận bấm riêng.
-    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(word.text, style = MaterialTheme.typography.titleLarge)
-                    val subtitle = listOfNotNull(word.phonetic, word.partOfSpeech).joinToString(" · ")
-                    if (subtitle.isNotEmpty()) {
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                IconToggleButton(checked = word.isFavorite, onCheckedChange = { onToggleFavorite() }) {
-                    Icon(
-                        if (word.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = stringResource(
-                            if (word.isFavorite) R.string.favorite_remove else R.string.favorite_add,
-                            word.text,
-                        ),
-                        tint = if (word.isFavorite) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+    SoftCard(onClick = onOpen, modifier = Modifier.fillMaxWidth(), contentPadding = 18.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(word.text, style = MaterialTheme.typography.titleLarge)
+                val subtitle = listOfNotNull(word.phonetic, word.partOfSpeech).joinToString(" · ")
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        subtitle,
+                        style = PhoneticStyle,
+                        fontSize = 14.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
-            Text(word.definition, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp))
-            word.example?.let {
-                Text(
-                    stringResource(R.string.detail_example, it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, end = 12.dp),
+            IconToggleButton(
+                checked = word.isFavorite,
+                onCheckedChange = { onToggleFavorite() },
+            ) {
+                Icon(
+                    if (word.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = stringResource(
+                        if (word.isFavorite) R.string.favorite_remove else R.string.favorite_add,
+                        word.text,
+                    ),
+                    tint = if (word.isFavorite) Pink else MaterialTheme.colorScheme.outline,
                 )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(
-                    selected = word.isKnown,
-                    onClick = onToggleKnown,
-                    label = { Text(stringResource(R.string.saved_known)) },
-                    leadingIcon = if (word.isKnown) {
-                        { Icon(Icons.Default.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else {
-                        null
-                    },
-                )
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onSpeak) {
-                    Icon(AppIcons.VolumeUp, stringResource(R.string.saved_speak, word.text))
-                }
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, stringResource(R.string.saved_edit, word.text))
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, stringResource(R.string.saved_delete, word.text))
-                }
             }
         }
+        Text(word.definition, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
+        word.example?.let {
+            Text(
+                stringResource(R.string.detail_example, it),
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            KnownToggle(word.text, word.isKnown, onToggleKnown)
+            Spacer(Modifier.weight(1f))
+            // Mỗi nút chiếm vùng bấm 48dp (vòng tròn 36dp ở giữa) nên không cần thêm khoảng cách.
+            Row {
+                CircleIconButton(AppIcons.VolumeUp, stringResource(R.string.saved_speak, word.text), onSpeak, size = 36.dp)
+                CircleIconButton(Icons.Outlined.Edit, stringResource(R.string.saved_edit, word.text), onEdit, size = 36.dp)
+                CircleIconButton(Icons.Outlined.Delete, stringResource(R.string.saved_delete, word.text), onDelete, size = 36.dp)
+            }
+        }
+    }
+}
+
+/** "Đã biết" (xanh, có dấu tích) / "Chưa nhớ" (xám); bấm để đổi. */
+@Composable
+private fun KnownToggle(word: String, known: Boolean, onToggle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // TalkBack đọc tên cố định "Đã biết <từ>" kèm trạng thái bật/tắt; chữ "Chưa nhớ" chỉ để nhìn.
+    val description = stringResource(R.string.saved_known_toggle, word)
+    Row(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .height(32.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (known) colors.tertiaryContainer else colors.surfaceVariant)
+            // Đặt trước toggleable để thay semantics của nó (và của chữ bên trong) bằng bộ dưới đây.
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Switch
+                toggleableState = ToggleableState(known)
+                onClick { onToggle(); true }
+            }
+            .toggleable(value = known, role = Role.Switch, onValueChange = { onToggle() })
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (known) {
+            Icon(Icons.Default.Check, contentDescription = null, Modifier.size(16.dp), tint = colors.onTertiaryContainer)
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(
+            stringResource(if (known) R.string.saved_known else R.string.saved_learning),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (known) colors.onTertiaryContainer else colors.onSurfaceVariant,
+        )
     }
 }
 
@@ -437,57 +519,33 @@ private fun EditWordDialog(word: Word, onDismiss: () -> Unit, onSave: (String, S
 @Composable
 private fun StudyBar(counts: WordCounts, onStudyFlashcard: () -> Unit, onStudyQuiz: () -> Unit) {
     val canQuiz = StudyRules.canQuiz(counts)
-    Column(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = onStudyFlashcard, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Star, contentDescription = null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.saved_study_flashcard))
-            }
-            FilledTonalButton(onClick = onStudyQuiz, enabled = canQuiz, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Check, contentDescription = null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.saved_study_quiz))
-            }
+    Column(Modifier.padding(bottom = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GradientButton(
+                text = stringResource(R.string.saved_study_flashcard),
+                onClick = onStudyFlashcard,
+                icon = AppIcons.Layers,
+                height = 48.dp,
+                modifier = Modifier.weight(1f),
+            )
+            GradientButton(
+                text = stringResource(R.string.saved_study_quiz),
+                onClick = onStudyQuiz,
+                enabled = canQuiz,
+                brush = WarmGradient,
+                icon = AppIcons.CheckBox,
+                height = 48.dp,
+                modifier = Modifier.weight(1f),
+            )
         }
         if (!canQuiz) {
             Text(
                 stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
-    }
-}
-
-/** Trạng thái trống: icon, tiêu đề, mô tả và nút hành động (nếu có). */
-@Composable
-private fun EmptyState(
-    icon: ImageVector,
-    title: String,
-    body: String,
-    action: @Composable () -> Unit = {},
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        action()
     }
 }
 
@@ -499,33 +557,35 @@ private val previewWords = listOf(
 @Composable
 private fun PreviewContent(state: SavedUiState) {
     VocabBuilderTheme {
-        SavedScreenContent(
-            state = state,
-            onQueryChange = {}, onFilterChange = {}, onClearFilters = {}, onSpeak = {},
-            onToggleFavorite = {}, onToggleKnown = {}, onUpdate = { _, _, _ -> }, onDelete = {},
-        )
+        GradientBackground {
+            SavedScreenContent(
+                state = state,
+                onQueryChange = {}, onFilterChange = {}, onClearFilters = {}, onSpeak = {},
+                onToggleFavorite = {}, onToggleKnown = {}, onUpdate = { _, _, _ -> }, onDelete = {},
+            )
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun SavedScreenPreview() {
     PreviewContent(SavedUiState(counts = WordCounts(2, 1, 1), list = SavedListState.Content(previewWords)))
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun SavedScreenEmptyPreview() {
     PreviewContent(SavedUiState(list = SavedListState.NoWords))
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun SavedScreenOneWordPreview() {
     PreviewContent(SavedUiState(counts = WordCounts(1, 0, 1), list = SavedListState.Content(previewWords.take(1))))
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 360, heightDp = 800)
 @Composable
 private fun SavedScreenNoMatchPreview() {
     PreviewContent(
