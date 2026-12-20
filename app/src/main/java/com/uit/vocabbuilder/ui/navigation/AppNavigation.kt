@@ -14,6 +14,7 @@ import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.tts.TtsManager
 import com.uit.vocabbuilder.ui.common.factory
 import com.uit.vocabbuilder.ui.detail.WordDetailScreen
@@ -38,6 +39,7 @@ fun AppNavigation(
     dictionaryRepository: () -> DictionaryRepository,
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
+    suggestionRepository: WordSuggestionRepository,
     quizRepository: QuizRepository,
     tts: TtsManager,
     modifier: Modifier = Modifier
@@ -49,7 +51,7 @@ fun AppNavigation(
     ) {
         composable(Screen.Search.route) { entry ->
             SearchScreen(
-                vm = viewModel(factory = factory { SearchViewModel(searchHistoryRepository) }),
+                vm = viewModel(factory = factory { SearchViewModel(searchHistoryRepository, suggestionRepository) }),
                 onOpenWord = { word ->
                     if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
                 },

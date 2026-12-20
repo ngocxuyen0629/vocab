@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,6 +61,7 @@ private val SUGGESTIONS = listOf("hello", "serendipity", "resilient", "ubiquitou
 @Composable
 fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
     val history by vm.history.collectAsStateWithLifecycle()
+    val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -70,6 +72,7 @@ fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
         onQueryChange = {
             query = it
             error = null
+            vm.onQueryChange(it)
         },
         onSearch = { raw ->
             when (val result = validateQuery(raw)) {
@@ -81,6 +84,7 @@ fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
                 QueryValidation.Invalid -> error = R.string.search_error_invalid
             }
         },
+        suggestions = suggestions,
         history = history,
         // Từ trong lịch sử là WordDetail.text do từ điển trả về, mở thẳng không cần kiểm tra lại.
         onOpenHistory = { text ->
@@ -99,6 +103,7 @@ fun SearchScreenContent(
     errorRes: Int?,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
+    suggestions: List<String> = emptyList(),
     history: List<SearchRecord> = emptyList(),
     onOpenHistory: (String) -> Unit = {},
     onDeleteHistory: (String) -> Unit = {},
@@ -143,6 +148,9 @@ fun SearchScreenContent(
             keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (query.isNotBlank() && suggestions.isNotEmpty()) {
+            AutocompleteList(suggestions, onPick = onSearch)
+        }
         Spacer(Modifier.height(8.dp))
         Button(onClick = { onSearch(query) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.search_action))
@@ -181,6 +189,31 @@ fun SearchScreenContent(
                 TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.dialog_cancel)) }
             },
         )
+    }
+}
+
+/** Gợi ý từ khi đang gõ (Datamuse); bấm một dòng để tra luôn từ đó. */
+@Composable
+private fun AutocompleteList(suggestions: List<String>, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        suggestions.forEach { word ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(word) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(word, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
