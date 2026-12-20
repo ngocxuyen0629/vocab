@@ -1,8 +1,11 @@
 package com.uit.vocabbuilder
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -16,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.uit.vocabbuilder.reminder.NotificationPermission
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
 import com.uit.vocabbuilder.ui.common.GradientBackground
@@ -36,6 +40,15 @@ class MainActivity : ComponentActivity() {
                 var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
                 LaunchedEffect(Unit) {
                     if (showWelcome == null) showWelcome = welcome.shouldShow(app.savedWordRepository)
+                }
+                // Xin quyền thông báo (Android 13+) một lần, sau khi qua màn Chào mừng.
+                val askNotifications =
+                    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                LaunchedEffect(showWelcome) {
+                    if (showWelcome == false && NotificationPermission.shouldAsk(this@MainActivity)) {
+                        NotificationPermission.markAsked(this@MainActivity)
+                        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
                 // Tab mở ngay sau màn Chào mừng; null = tab mặc định (Tra từ).
                 var startTab by rememberSaveable { mutableStateOf<String?>(null) }
@@ -84,6 +97,8 @@ private fun MainContent(app: VocabApp, startTab: String?, onStartTabOpened: () -
                 dictionaryRepository = { app.dictionaryRepository },
                 savedWordRepository = app.savedWordRepository,
                 searchHistoryRepository = app.searchHistoryRepository,
+                suggestionRepository = app.suggestionRepository,
+                studyStreak = app.studyStreak,
                 quizRepository = app.quizRepository,
                 tts = app.tts,
                 modifier = Modifier.padding(innerPadding)

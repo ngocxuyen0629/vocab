@@ -3,15 +3,22 @@ package com.uit.vocabbuilder
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
+import com.uit.vocabbuilder.data.remote.api.SuggestionApi
+import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.PrefsStudyStreak
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
 import com.uit.vocabbuilder.data.repository.WordRepository
+import com.uit.vocabbuilder.data.repository.WordSuggestionRepositoryImpl
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.reminder.ReminderScheduler
 import com.uit.vocabbuilder.tts.TtsManager
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -36,32 +43,44 @@ class VocabApp : Application() {
         private set
     lateinit var tts: TtsManager
         private set
+    lateinit var studyStreak: StudyStreak
+        private set
 
-    private val api: DictionaryApi by lazy {
-        // Timeout rõ ràng để mạng treo báo lỗi (LookupError.Network) thay vì chờ vô hạn.
-        val client = OkHttpClient.Builder()
+    // Timeout rõ ràng để mạng treo báo lỗi (LookupError.Network) thay vì chờ vô hạn.
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS)
             .build()
-        Retrofit.Builder()
-            .baseUrl(DictionaryApi.BASE_URL)
-            .client(client)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(DictionaryApi::class.java)
     }
 
-    val dictionaryRepository: DictionaryRepository by lazy { DictionaryRepositoryImpl(api) }
+    private fun retrofit(baseUrl: String): Retrofit = Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(httpClient)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+
+    private val api: DictionaryApi by lazy { retrofit(DictionaryApi.BASE_URL).create(DictionaryApi::class.java) }
+
+    val suggestionRepository: WordSuggestionRepository by lazy {
+        WordSuggestionRepositoryImpl(retrofit(SuggestionApi.BASE_URL).create(SuggestionApi::class.java))
+    }
+
+    lateinit var dictionaryRepository: DictionaryRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
         val db = AppDatabase.create(this)
         database = db
         repository = WordRepository(api, db.wordDao())
+        dictionaryRepository = CachedDictionaryRepository(DictionaryRepositoryImpl(api), db.wordCacheDao())
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())
         tts = TtsManager(this)
+        ReminderScheduler.schedule(this)
+        studyStreak = PrefsStudyStreak(getSharedPreferences("study_streak", MODE_PRIVATE))
     }
 }

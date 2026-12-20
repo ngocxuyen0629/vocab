@@ -165,6 +165,11 @@ private fun Studying(
                 Icon(AppIcons.VolumeUp, stringResource(R.string.saved_speak, word.text))
             }
         }
+        Text(
+            stringResource(if (state.scheduled) R.string.flashcard_scheduled else R.string.flashcard_extra_practice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         LinearProgressIndicator(
             // Tính cả thẻ đang xem để thẻ cuối là đầy thanh.
             progress = { (state.index + 1f) / state.cards.size },

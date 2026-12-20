@@ -10,6 +10,7 @@ import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -78,6 +79,20 @@ class FakeSavedWordRepository(
     override suspend fun studyWords(filter: WordFilter, limit: Int) =
         words.value.filter { it.matches(filter) }.take(limit)
 
+    /** Mặc định mọi từ đều đến hạn; test đặt [dueTexts] để giới hạn. */
+    var dueTexts: Set<String>? = null
+    val reviews = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun dueWords(limit: Int) =
+        words.value.filter { dueTexts?.contains(it.text) ?: true }.take(limit)
+
+    override fun dueCount() = words.map { list -> list.count { dueTexts?.contains(it.text) ?: true } }
+
+    override suspend fun review(text: String, remembered: Boolean): Boolean {
+        reviews += key(text) to remembered
+        return write(text) { it.copy(isKnown = remembered) }
+    }
+
     override suspend fun distractors(text: String, count: Int) =
         words.value.filter { it.text != key(text) }.map { it.definition }.distinct().take(count)
 
@@ -114,5 +129,15 @@ class FakeSearchHistoryRepository(initial: List<SearchRecord> = emptyList()) : S
 
     override suspend fun clear() {
         records.value = emptyList()
+    }
+}
+
+/** Bản giả của [WordSuggestionRepository]: trả [byPrefix] theo chữ đã nhập, ghi lại các chữ được hỏi. */
+class FakeSuggestionRepository(private val byPrefix: Map<String, List<String>> = emptyMap()) : WordSuggestionRepository {
+    val requested = mutableListOf<String>()
+
+    override suspend fun suggest(prefix: String): List<String> {
+        requested += prefix
+        return byPrefix[prefix].orEmpty()
     }
 }

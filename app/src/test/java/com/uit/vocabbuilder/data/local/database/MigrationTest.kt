@@ -5,12 +5,14 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.uit.vocabbuilder.data.local.entity.SearchHistoryEntity
+import com.uit.vocabbuilder.data.local.entity.WordCacheEntity
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -124,7 +126,90 @@ class MigrationTest {
         }
     }
 
+    /** DB đúng schema v3 (app/schemas/.../3.json) có từ đã lưu, mở bằng Room v4 thì thêm bảng đệm tra từ. */
+    @Test
+    fun migrate3To4_addsWordCacheAndKeepsData() = runTest {
+        context.deleteDatabase(name)
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+            V3_SCHEMA.forEach(db::execSQL)
+            db.execSQL("INSERT INTO saved_words (word, definition, isKnown, createdAt) VALUES ('apple', 'a fruit', 1, 100)")
+            db.version = 3
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val words = db.wordDao().observeAll().first()
+            assertEquals(listOf("apple"), words.map { it.word })
+            assertTrue(words.single().isKnown)
+
+            assertNull(db.wordCacheDao().find("apple"))
+            db.wordCacheDao().upsert(WordCacheEntity("apple", "{}", 1))
+            assertEquals("{}", db.wordCacheDao().find("apple")?.json)
+        } finally {
+            db.close()
+        }
+    }
+
+    /** DB đúng schema v4 (app/schemas/.../4.json) mở bằng Room v5: từ cũ ở hộp 0 và đến hạn ngay. */
+    @Test
+    fun migrate4To5_addsReviewScheduleAndKeepsData() = runTest {
+        context.deleteDatabase(name)
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+            V4_SCHEMA.forEach(db::execSQL)
+            db.execSQL("INSERT INTO saved_words (word, definition, isKnown, createdAt) VALUES ('apple', 'a fruit', 1, 100)")
+            db.version = 4
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val apple = db.wordDao().getByWord("apple")!!
+            assertTrue(apple.isKnown)
+            assertEquals(0, apple.reviewBox)
+            assertEquals(0L, apple.dueAt)
+
+            val repo = SavedWordRepositoryImpl(db.wordDao())
+            assertEquals(listOf("apple"), repo.dueWords(10).map { it.text })
+            assertTrue(repo.review("apple", remembered = true))
+            assertTrue(repo.dueWords(10).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
+        /** Schema v4 = v3 + bảng đệm tra từ (app/schemas/.../4.json). */
+        val V4_SCHEMA: List<String> get() = V3_SCHEMA + listOf(
+            "CREATE TABLE IF NOT EXISTS `word_cache` (`word` TEXT NOT NULL, `json` TEXT NOT NULL, " +
+                "`cachedAt` INTEGER NOT NULL, PRIMARY KEY(`word`))",
+            "CREATE INDEX IF NOT EXISTS `index_word_cache_cachedAt` ON `word_cache` (`cachedAt`)",
+        )
+
+        /** createSql của schema v3, chép từ app/schemas/.../3.json. */
+        val V3_SCHEMA = listOf(
+            "CREATE TABLE IF NOT EXISTS `saved_words` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`word` TEXT NOT NULL, `phonetic` TEXT, `partOfSpeech` TEXT, `definition` TEXT NOT NULL, " +
+                "`example` TEXT, `audioUrl` TEXT, `isFavorite` INTEGER NOT NULL DEFAULT 0, " +
+                "`isKnown` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_saved_words_word` ON `saved_words` (`word`)",
+            "CREATE TABLE IF NOT EXISTS `search_history` (`word` TEXT NOT NULL, `searchedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`word`))",
+            "CREATE INDEX IF NOT EXISTS `index_search_history_searchedAt` ON `search_history` (`searchedAt`)",
+            "CREATE TABLE IF NOT EXISTS `quiz_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`startedAt` INTEGER NOT NULL, `finishedAt` INTEGER NOT NULL, `totalQuestions` INTEGER NOT NULL, " +
+                "`correctCount` INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS `quiz_answers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`sessionId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `word` TEXT NOT NULL, " +
+                "`chosenAnswer` TEXT NOT NULL, `correctAnswer` TEXT NOT NULL, `isCorrect` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`sessionId`) REFERENCES `quiz_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_quiz_answers_sessionId_position` " +
+                "ON `quiz_answers` (`sessionId`, `position`)",
+        )
         /** createSql của schema v2, chép từ app/schemas/.../2.json. */
         val V2_SCHEMA = listOf(
             "CREATE TABLE IF NOT EXISTS `saved_words` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +

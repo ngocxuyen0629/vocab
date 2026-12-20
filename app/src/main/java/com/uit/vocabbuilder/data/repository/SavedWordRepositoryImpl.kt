@@ -5,6 +5,7 @@ import com.uit.vocabbuilder.data.local.mapper.normalizeWord
 import com.uit.vocabbuilder.data.local.mapper.toDomain
 import com.uit.vocabbuilder.data.local.mapper.toSavedWord
 import com.uit.vocabbuilder.data.local.mapper.toWordDetail
+import com.uit.vocabbuilder.domain.model.ReviewSchedule
 import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
@@ -84,6 +85,25 @@ class SavedWordRepositoryImpl(
         val (favoriteOnly, known) = filter.toColumns()
         return logger.guard("load study words failed", emptyList()) {
             dao.random(favoriteOnly, known, limit).map { it.toDomain() }
+        }
+    }
+
+    override suspend fun dueWords(limit: Int): List<Word> {
+        if (limit <= 0) return emptyList()
+        return logger.guard("load due words failed", emptyList()) {
+            dao.due(clock.now(), limit).map { it.toDomain() }
+        }
+    }
+
+    override fun dueCount(): Flow<Int> = dao.observeDueCount(clock.now())
+        .catch { logger.log("observe due count failed", it); emit(0) }
+
+    override suspend fun review(text: String, remembered: Boolean): Boolean {
+        val key = normalizeWord(text)
+        return logger.guard("review word failed", false) {
+            val current = dao.getByWord(key) ?: return@guard false
+            val step = ReviewSchedule.next(current.reviewBox, remembered, clock.now())
+            dao.updateReview(key, remembered, step.box, step.dueAt) > 0
         }
     }
 

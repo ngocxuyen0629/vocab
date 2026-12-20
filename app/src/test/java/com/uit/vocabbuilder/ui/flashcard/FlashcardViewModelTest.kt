@@ -2,6 +2,7 @@ package com.uit.vocabbuilder.ui.flashcard
 
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordFilter
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,5 +112,62 @@ class FlashcardViewModelTest {
 
         vm.onSaveFailedShown()
         assertFalse(vm.saveFailed.value)
+    }
+
+    @Test
+    fun `session starts with due words and marks them as scheduled`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, cat))
+        repo.dueTexts = setOf("cat")
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+
+        assertEquals(listOf("cat"), vm.studying().cards.map { it.text })
+        assertTrue(vm.studying().scheduled)
+    }
+
+    @Test
+    fun `nothing due falls back to extra practice over the whole notebook`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, cat))
+        repo.dueTexts = emptySet()
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+
+        assertEquals(setOf("apple", "cat"), vm.studying().cards.map { it.text }.toSet())
+        assertFalse(vm.studying().scheduled)
+    }
+
+    @Test
+    fun `marking records a review for the card`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple))
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+
+        vm.flip()
+        vm.mark(known = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf("apple" to false), repo.reviews)
+    }
+
+    @Test
+    fun `a saved review counts as studying today, a failed one does not`() = runTest(dispatcher) {
+        var recorded = 0
+        val streak = object : StudyStreak {
+            override fun current() = 0
+            override fun recordStudy() { recorded++ }
+        }
+        val ok = FlashcardViewModel(FakeSavedWordRepository(listOf(apple)), streak)
+        advanceUntilIdle()
+        ok.flip()
+        ok.mark(known = true)
+        advanceUntilIdle()
+        assertEquals(1, recorded)
+
+        val broken = FlashcardViewModel(FakeSavedWordRepository(listOf(apple), failWrites = true), streak)
+        advanceUntilIdle()
+        broken.flip()
+        broken.mark(known = true)
+        advanceUntilIdle()
+        assertEquals(1, recorded)
     }
 }

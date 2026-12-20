@@ -7,6 +7,7 @@ import com.uit.vocabbuilder.domain.model.SaveQuizResult
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.common.StudyRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +61,7 @@ class QuizViewModel(
     private val quiz: QuizRepository,
     private val now: () -> Long = System::currentTimeMillis,
     private val random: Random = Random.Default,
+    private val streak: StudyStreak = StudyStreak.None,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<QuizState>(QuizState.Loading)
@@ -116,6 +118,7 @@ class QuizViewModel(
         _state.value = QuizState.Saving
         viewModelScope.launch {
             val result = quiz.saveSession(startedAt, state.answers)
+            streak.recordStudy()
             _state.value = QuizState.Finished(
                 correct = state.correctCount,
                 total = state.answers.size,
