@@ -79,6 +79,20 @@ class FakeSavedWordRepository(
     override suspend fun studyWords(filter: WordFilter, limit: Int) =
         words.value.filter { it.matches(filter) }.take(limit)
 
+    /** Mặc định mọi từ đều đến hạn; test đặt [dueTexts] để giới hạn. */
+    var dueTexts: Set<String>? = null
+    val reviews = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun dueWords(limit: Int) =
+        words.value.filter { dueTexts?.contains(it.text) ?: true }.take(limit)
+
+    override fun dueCount() = words.map { list -> list.count { dueTexts?.contains(it.text) ?: true } }
+
+    override suspend fun review(text: String, remembered: Boolean): Boolean {
+        reviews += key(text) to remembered
+        return write(text) { it.copy(isKnown = remembered) }
+    }
+
     override suspend fun distractors(text: String, count: Int) =
         words.value.filter { it.text != key(text) }.map { it.definition }.distinct().take(count)
 
