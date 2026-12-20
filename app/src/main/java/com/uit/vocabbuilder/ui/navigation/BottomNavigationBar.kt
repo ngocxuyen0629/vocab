@@ -20,7 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,10 +39,9 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.uit.vocabbuilder.ui.common.softShadow
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
-/** Thanh tab dưới: nền trắng bo góc trên, tab đang chọn có nền tím nhạt (theo Figma). */
+/** Thanh tab dưới: nền trắng, viền mảnh phía trên, tab đang chọn có màu chính và vạch nhỏ phía trên. */
 @Composable
 fun BottomNavigationBar(
     navController: NavController,
@@ -43,16 +49,16 @@ fun BottomNavigationBar(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier
             .fillMaxWidth()
-            .softShadow(shape, elevation = 16.dp)
-            .clip(shape)
             .background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+            }
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .padding(horizontal = 4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -80,19 +86,24 @@ private fun NavItem(
     val tint = if (selected) colors.primary else colors.onSurfaceVariant
     Column(
         modifier
-            .padding(horizontal = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) colors.primaryContainer else colors.surface.copy(alpha = 0f))
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
-            .padding(vertical = 8.dp),
+            .padding(bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(
+            Modifier
+                .width(28.dp)
+                .height(3.dp)
+                .background(if (selected) colors.primary else Color.Transparent, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)),
+        )
+        Spacer(Modifier.height(8.dp))
         // Icon chỉ mang tính trang trí, label bên dưới đã mô tả tab cho TalkBack.
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Text(
             label,
             color = tint,
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

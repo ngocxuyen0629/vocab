@@ -2,6 +2,7 @@ package com.uit.vocabbuilder.ui.detail
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,16 +60,15 @@ import com.uit.vocabbuilder.domain.model.Meaning
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.CircleIconButton
-import com.uit.vocabbuilder.ui.common.GradientBackground
-import com.uit.vocabbuilder.ui.common.GradientButton
+import com.uit.vocabbuilder.ui.common.AppBackground
+import com.uit.vocabbuilder.ui.common.PillButton
+import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.MessageState
 import com.uit.vocabbuilder.ui.common.Pill
 import com.uit.vocabbuilder.ui.common.SoftCard
 import com.uit.vocabbuilder.ui.common.softShadow
-import com.uit.vocabbuilder.ui.theme.BrandGradient
 import com.uit.vocabbuilder.ui.theme.PhoneticStyle
-import com.uit.vocabbuilder.ui.theme.Pink
-import com.uit.vocabbuilder.ui.theme.Purple
+import com.uit.vocabbuilder.ui.theme.Heart
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -122,7 +122,13 @@ fun WordDetailScreenContent(
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
-        topBar = { DetailTopBar(onBack) },
+        topBar = {
+            KitHeader(
+                title = stringResource(R.string.detail_title),
+                onBack = onBack,
+                backDescription = stringResource(R.string.detail_back),
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(
@@ -144,32 +150,6 @@ fun WordDetailScreenContent(
                 )
             }
         }
-    }
-}
-
-/** Nút quay lại tròn trắng + tiêu đề giữa (Figma 03). */
-@Composable
-private fun DetailTopBar(onBack: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-    ) {
-        CircleIconButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(R.string.detail_back),
-            onClick = onBack,
-            size = 44.dp,
-            iconSize = 22.dp,
-            container = MaterialTheme.colorScheme.surface,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.softShadow(CircleShape, elevation = 8.dp),
-        )
-        Text(
-            stringResource(R.string.detail_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.align(Alignment.Center),
-        )
     }
 }
 
@@ -216,9 +196,9 @@ private fun ErrorState(query: String, error: LookupError, onRetry: () -> Unit, o
     MessageState(icon = icon, title = title, body = body, modifier = Modifier.fillMaxSize()) {
         if (error == LookupError.NotFound) {
             // Tra lại cùng một từ không giúp gì; cho quay về ô tìm kiếm.
-            GradientButton(stringResource(R.string.detail_search_other), onClick = onBack, height = 48.dp)
+            PillButton(stringResource(R.string.detail_search_other), onClick = onBack, height = 48.dp)
         } else {
-            GradientButton(stringResource(R.string.detail_retry), onClick = onRetry, height = 48.dp)
+            PillButton(stringResource(R.string.detail_retry), onClick = onRetry, height = 48.dp)
         }
     }
 }
@@ -253,15 +233,15 @@ private fun WordContent(
     }
 }
 
-/** Thẻ gradient: từ, phiên âm và nút phát âm. */
+/** Thẻ trắng viền mảnh: từ, phiên âm và nút phát âm màu chính. */
 @Composable
 private fun WordHero(detail: WordDetail, onSpeak: (String) -> Unit) {
     val shape = MaterialTheme.shapes.large
     Row(
         Modifier
             .fillMaxWidth()
-            .softShadow(shape, elevation = 14.dp)
-            .background(BrandGradient, shape)
+            .background(MaterialTheme.colorScheme.surface, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .padding(horizontal = 22.dp, vertical = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -269,11 +249,11 @@ private fun WordHero(detail: WordDetail, onSpeak: (String) -> Unit) {
             Text(
                 detail.text,
                 style = MaterialTheme.typography.displaySmall,
-                color = Color.White,
                 fontSize = 34.sp,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             detail.phonetic?.let {
-                Text(it, style = PhoneticStyle, fontSize = 17.sp, color = Color.White.copy(alpha = 0.92f))
+                Text(it, style = PhoneticStyle, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -283,8 +263,8 @@ private fun WordHero(detail: WordDetail, onSpeak: (String) -> Unit) {
             onClick = { onSpeak(detail.text) },
             size = 56.dp,
             iconSize = 26.dp,
-            container = Color.White,
-            tint = Purple,
+            container = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onPrimary,
         )
     }
 }
@@ -328,12 +308,12 @@ private fun SaveRow(
                 size = 44.dp,
                 iconSize = 22.dp,
                 container = MaterialTheme.colorScheme.surface,
-                tint = if (isFavorite) Pink else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isFavorite) Heart else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.softShadow(CircleShape, elevation = 6.dp),
             )
         }
     } else {
-        GradientButton(
+        PillButton(
             text = label,
             onClick = onToggleSave,
             enabled = !saving && detail.meanings.isNotEmpty(),
@@ -353,7 +333,7 @@ private fun MeaningCard(meaning: Meaning) {
                     Modifier
                         .padding(top = 1.dp)
                         .size(22.dp)
-                        .background(BrandGradient, CircleShape),
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("${i + 1}", color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -395,7 +375,7 @@ private val previewDetail = WordDetail(
 @Composable
 private fun WordDetailSuccessPreview() {
     VocabBuilderTheme {
-        GradientBackground { WordDetailScreenContent(
+        AppBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "hello", lookup = LookupState.Success(previewDetail), isSaved = true, isFavorite = true),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
         ) }
@@ -406,7 +386,7 @@ private fun WordDetailSuccessPreview() {
 @Composable
 private fun WordDetailLoadingPreview() {
     VocabBuilderTheme {
-        GradientBackground { WordDetailScreenContent(
+        AppBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "hello"),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
         ) }
@@ -417,7 +397,7 @@ private fun WordDetailLoadingPreview() {
 @Composable
 private fun WordDetailNetworkErrorPreview() {
     VocabBuilderTheme {
-        GradientBackground { WordDetailScreenContent(
+        AppBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "hello", lookup = LookupState.Error(LookupError.Network)),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
         ) }
@@ -428,7 +408,7 @@ private fun WordDetailNetworkErrorPreview() {
 @Composable
 private fun WordDetailNotFoundPreview() {
     VocabBuilderTheme {
-        GradientBackground { WordDetailScreenContent(
+        AppBackground { WordDetailScreenContent(
             state = WordDetailUiState(query = "asdfgh", lookup = LookupState.Error(LookupError.NotFound)),
             onBack = {}, onRetry = {}, onSpeak = {}, onToggleSave = {},
         ) }

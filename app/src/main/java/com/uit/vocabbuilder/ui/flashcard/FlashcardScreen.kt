@@ -51,6 +51,7 @@ import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -96,8 +97,9 @@ fun FlashcardScreenContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
+        topBar = { KitHeader(title = stringResource(R.string.nav_flashcard)) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        // Trong suốt để thấy nền gradient của app.
+        // Trong suốt để thấy nền của app.
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
