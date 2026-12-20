@@ -21,7 +21,7 @@ import com.uit.vocabbuilder.data.local.entity.WordCacheEntity
  */
 @Database(
     entities = [SavedWord::class, SearchHistoryEntity::class, QuizSessionEntity::class, QuizAnswerEntity::class, WordCacheEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

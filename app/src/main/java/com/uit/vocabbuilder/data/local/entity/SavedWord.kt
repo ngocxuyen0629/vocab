@@ -18,5 +18,9 @@ data class SavedWord(
     @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
     /** "Đã biết" (true) hay "chưa nhớ" (false); thêm ở v3. */
     @ColumnInfo(defaultValue = "0") val isKnown: Boolean = false,
+    /** Hộp ôn tập Leitner 0..6 (xem ReviewSchedule); thêm ở v5. */
+    @ColumnInfo(defaultValue = "0") val reviewBox: Int = 0,
+    /** Thời điểm (epoch ms) đến hạn ôn; 0 là đến hạn ngay (từ mới). Thêm ở v5. */
+    @ColumnInfo(defaultValue = "0") val dueAt: Long = 0,
     val createdAt: Long = System.currentTimeMillis(),
 )

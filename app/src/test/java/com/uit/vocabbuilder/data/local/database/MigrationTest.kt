@@ -141,7 +141,43 @@ class MigrationTest {
         }
     }
 
+    /** DB đúng schema v4 (app/schemas/.../4.json) mở bằng Room v5: từ cũ ở hộp 0 và đến hạn ngay. */
+    @Test
+    fun migrate4To5_addsReviewScheduleAndKeepsData() = runTest {
+        context.deleteDatabase(name)
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+            V4_SCHEMA.forEach(db::execSQL)
+            db.execSQL("INSERT INTO saved_words (word, definition, isKnown, createdAt) VALUES ('apple', 'a fruit', 1, 100)")
+            db.version = 4
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val apple = db.wordDao().getByWord("apple")!!
+            assertTrue(apple.isKnown)
+            assertEquals(0, apple.reviewBox)
+            assertEquals(0L, apple.dueAt)
+
+            val repo = SavedWordRepositoryImpl(db.wordDao())
+            assertEquals(listOf("apple"), repo.dueWords(10).map { it.text })
+            assertTrue(repo.review("apple", remembered = true))
+            assertTrue(repo.dueWords(10).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
+        /** Schema v4 = v3 + bảng đệm tra từ (app/schemas/.../4.json). */
+        val V4_SCHEMA: List<String> get() = V3_SCHEMA + listOf(
+            "CREATE TABLE IF NOT EXISTS `word_cache` (`word` TEXT NOT NULL, `json` TEXT NOT NULL, " +
+                "`cachedAt` INTEGER NOT NULL, PRIMARY KEY(`word`))",
+            "CREATE INDEX IF NOT EXISTS `index_word_cache_cachedAt` ON `word_cache` (`cachedAt`)",
+        )
+
         /** createSql của schema v3, chép từ app/schemas/.../3.json. */
         val V3_SCHEMA = listOf(
             "CREATE TABLE IF NOT EXISTS `saved_words` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
