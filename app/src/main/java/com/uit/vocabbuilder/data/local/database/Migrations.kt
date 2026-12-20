@@ -59,5 +59,16 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /** v3 -> v4: thêm bảng đệm kết quả tra từ để xem lại khi mất mạng. */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `word_cache` (`word` TEXT NOT NULL, `json` TEXT NOT NULL, " +
+                    "`cachedAt` INTEGER NOT NULL, PRIMARY KEY(`word`))",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_word_cache_cachedAt` ON `word_cache` (`cachedAt`)")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
