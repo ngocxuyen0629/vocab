@@ -175,6 +175,35 @@
     <string name="quiz_not_enough_title">Chưa đủ từ để làm trắc nghiệm</string>
     <string name="quiz_same_meaning">Các từ trong sổ đều cùng nghĩa nên chưa tạo được đáp án sai. Hãy lưu thêm từ có nghĩa khác.</string>
 
+    <!-- Chế độ trắc nghiệm (S6 #55) -->
+    <string name="quiz_pick_mode">Chọn chế độ</string>
+    <string name="quiz_mode_choice">Chọn nghĩa</string>
+    <string name="quiz_mode_choice_body">Xem từ, chọn nghĩa đúng trong 4 đáp án.</string>
+    <string name="quiz_mode_fill">Điền từ</string>
+    <string name="quiz_mode_fill_body">Điền từ còn thiếu vào câu ví dụ.</string>
+    <string name="quiz_mode_listening">Nghe và gõ</string>
+    <string name="quiz_mode_listening_body">Nghe phát âm rồi gõ lại từ.</string>
+    <string name="quiz_mode_matching">Nối từ</string>
+    <string name="quiz_mode_matching_body">Nối từng từ với nghĩa của nó.</string>
+    <string name="quiz_hint">Nghĩa: %1$s</string>
+    <string name="quiz_type_word">Gõ từ tiếng Anh</string>
+    <string name="quiz_check">Kiểm tra</string>
+    <string name="quiz_skip">Không biết</string>
+    <string name="quiz_listen_again">Nghe lại</string>
+    <string name="quiz_typing_not_enough_title">Chưa có từ để làm bài</string>
+    <string name="quiz_fill_not_enough">Chế độ này cần từ có câu ví dụ chứa chính từ đó. Hãy lưu thêm từ, hoặc sửa từ trong sổ để thêm ví dụ.</string>
+    <string name="quiz_typing_not_enough">Lưu vài từ vào sổ rồi quay lại đây để làm bài.</string>
+    <string name="quiz_matching_not_enough">Cần ít nhất %1$d từ có nghĩa khác nhau để nối.</string>
+    <string name="quiz_matching_help">Chọn một từ, rồi chọn nghĩa của từ đó.</string>
+    <string name="quiz_matching_wrong">Chưa đúng, thử nghĩa khác nhé. Chỉ lần nối đầu được tính điểm.</string>
+    <string name="quiz_matching_done">Đã nối xong tất cả!</string>
+    <string name="quiz_tile_matched">Đã nối đúng</string>
+    <string name="quiz_tile_wrong">Nối sai</string>
+    <string name="quiz_exit_title">Thoát bài đang làm?</string>
+    <string name="quiz_exit_body">Bài chưa xong sẽ không được lưu vào thống kê.</string>
+    <string name="quiz_exit">Thoát</string>
+    <string name="quiz_exit_stay">Làm tiếp</string>
+
     <!-- Thống kê (S4 #18) -->
     <string name="stats_title">Thống kê</string>
     <string name="stats_notebook">Sổ từ</string>

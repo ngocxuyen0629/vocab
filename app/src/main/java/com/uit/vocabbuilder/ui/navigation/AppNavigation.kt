@@ -1,5 +1,11 @@
 package com.uit.vocabbuilder.ui.navigation
 
+import com.uit.vocabbuilder.ui.quiz.QuizMode
+import com.uit.vocabbuilder.ui.quiz.QuizModeScreen
+import com.uit.vocabbuilder.ui.quiz.TypingQuizScreen
+import com.uit.vocabbuilder.ui.quiz.TypingQuizViewModel
+import com.uit.vocabbuilder.ui.quiz.MatchingQuizScreen
+import com.uit.vocabbuilder.ui.quiz.MatchingQuizViewModel
 import com.uit.vocabbuilder.domain.settings.AppSettings
 import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import com.uit.vocabbuilder.ui.settings.SettingsScreen
@@ -108,11 +114,41 @@ fun AppNavigation(
             )
         }
         composable(Screen.Quiz.route) { entry ->
-            QuizScreen(
-                vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository, streak = studyStreak) }),
-                speaker = speaker,
-                onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
-            )
+            QuizModeScreen(onOpen = { mode -> if (entry.isResumed()) navController.navigate(Routes.quizPlay(mode)) })
+        }
+        composable(
+            route = Routes.QUIZ_PLAY,
+            arguments = listOf(navArgument(Routes.MODE_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            val mode = QuizMode.valueOf(entry.arguments?.getString(Routes.MODE_ARG) ?: QuizMode.CHOICE.name)
+            val onBack: () -> Unit = { if (entry.isResumed()) navController.popBackStack() }
+            // Bỏ màn làm bài trước khi đổi tab, để quay lại tab Trắc nghiệm là thấy màn chọn chế độ.
+            val onSearchWords: () -> Unit = {
+                if (entry.isResumed()) {
+                    navController.popBackStack()
+                    navController.navigateToTab(Screen.Search.route)
+                }
+            }
+            when (mode) {
+                QuizMode.CHOICE -> QuizScreen(
+                    vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository, streak = studyStreak) }),
+                    speaker = speaker,
+                    onSearchWords = onSearchWords,
+                    onBack = onBack,
+                )
+                QuizMode.FILL_BLANK, QuizMode.LISTENING -> TypingQuizScreen(
+                    mode = mode,
+                    vm = viewModel(factory = factory { TypingQuizViewModel(mode, savedWordRepository, quizRepository, studyStreak) }),
+                    speaker = speaker,
+                    onBack = onBack,
+                    onSearchWords = onSearchWords,
+                )
+                QuizMode.MATCHING -> MatchingQuizScreen(
+                    vm = viewModel(factory = factory { MatchingQuizViewModel(savedWordRepository, quizRepository, studyStreak) }),
+                    onBack = onBack,
+                    onSearchWords = onSearchWords,
+                )
+            }
         }
         composable(Screen.Statistics.route) { entry ->
             StatisticsScreen(

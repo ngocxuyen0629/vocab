@@ -127,6 +127,7 @@ class MainFlowTest {
 
         // Trắc nghiệm: câu đầu trả lời đúng, câu sau trả lời sai.
         tab("Trắc nghiệm").tap()
+        openMode("Chọn nghĩa")
         waitForText("Câu 1 / 2")
         answer(correct = true)
         waitForText("Chính xác!")
@@ -137,6 +138,8 @@ class MainFlowTest {
         rule.onNodeWithText("Xem kết quả", ignoreCase = true).tap()
         waitForText("1 / 2")
         waitForText("Các câu sai")
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Chọn chế độ")
 
         // Thống kê đọc lại kết quả đã lưu, mở được bài vừa làm.
         tab("Thống kê").tap()
@@ -182,7 +185,10 @@ class MainFlowTest {
     @Test
     fun emptyNotebook_studyTabsPointBackToSearch() {
         tab("Trắc nghiệm").tap()
+        openMode("Chọn nghĩa")
         waitForText("Chưa đủ từ để làm trắc nghiệm")
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Chọn chế độ")
 
         tab("Thẻ lật").tap()
         waitForText("Chưa có từ để học")
@@ -205,7 +211,48 @@ class MainFlowTest {
         waitForText("Tra từ điển")
     }
 
+    @Test
+    fun otherQuizModes_areSavedToStatistics() {
+        searchAndSave("apple")
+        searchAndSave("cat")
+        tab("Trắc nghiệm").tap()
+
+        // Nghe rồi gõ: app tự đọc từng từ, gõ lại đúng từ vừa nghe.
+        openMode("Nghe và gõ")
+        repeat(2) { i ->
+            waitForText("Câu ${i + 1} / 2")
+            rule.onNode(hasSetTextAction()).performTextInput(spoken.last())
+            rule.onNodeWithText("Kiểm tra", ignoreCase = true).tap()
+            waitForText("Chính xác!")
+            rule.onNodeWithText(if (i == 0) "Câu tiếp" else "Xem kết quả", ignoreCase = true).tap()
+        }
+        waitForText("2 / 2")
+        assertEquals(2, spoken.size)
+        rule.onNodeWithContentDescription("Quay lại").tap()
+
+        // Nối từ; đang làm dở mà thoát thì phải hỏi lại.
+        openMode("Nối từ")
+        waitForText(APPLE)
+        rule.onNodeWithText("apple").tap()
+        rule.onNodeWithText(APPLE).tap()
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Thoát bài đang làm?")
+        rule.onNodeWithText("Làm tiếp").tap()
+        rule.onNodeWithText("cat").tap()
+        rule.onNodeWithText(CAT).tap()
+        rule.onNodeWithText("Xem kết quả", ignoreCase = true).tap()
+        waitForText("2 / 2")
+
+        runBlocking { assertEquals(2, db.quizDao().observeSessions().first().size) }
+    }
+
     // ---- Thao tác ----
+
+    private fun openMode(title: String) {
+        waitForText("Chọn chế độ")
+        rule.onNode(hasText(title) and hasClickAction()).tap()
+    }
+
 
     private fun search(word: String) {
         waitForText("Tra từ điển")

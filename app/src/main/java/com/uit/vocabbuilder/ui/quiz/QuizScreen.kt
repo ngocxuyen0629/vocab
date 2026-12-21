@@ -1,7 +1,6 @@
 package com.uit.vocabbuilder.ui.quiz
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,6 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.ui.common.AppIcons
-import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.LoadingState
 import com.uit.vocabbuilder.ui.common.MessageState
 import com.uit.vocabbuilder.ui.common.PillButton
@@ -45,7 +43,7 @@ import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
-fun QuizScreen(vm: QuizViewModel, speaker: Speaker, onSearchWords: () -> Unit) {
+fun QuizScreen(vm: QuizViewModel, speaker: Speaker, onSearchWords: () -> Unit, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         vm.refreshIfNotEnough()
@@ -58,6 +56,7 @@ fun QuizScreen(vm: QuizViewModel, speaker: Speaker, onSearchWords: () -> Unit) {
         onRestart = vm::start,
         onSpeak = speaker::speak,
         onSearchWords = onSearchWords,
+        onBack = onBack,
     )
 }
 
@@ -69,14 +68,10 @@ fun QuizScreenContent(
     onRestart: () -> Unit,
     onSpeak: (String) -> Unit,
     onSearchWords: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-    KitHeader(title = stringResource(R.string.nav_quiz))
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
+    val inProgress = state is QuizState.Playing && state.answers.isNotEmpty()
+    QuizFrame(stringResource(R.string.quiz_mode_choice), inProgress, onBack) {
         when (state) {
             QuizState.Loading, QuizState.Saving -> LoadingState()
             is QuizState.NotEnough -> MessageState(
@@ -94,7 +89,6 @@ fun QuizScreenContent(
             is QuizState.Finished -> Finished(state, onRestart)
         }
     }
-    }
 }
 
 @Composable
@@ -104,7 +98,8 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -164,8 +159,8 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
 }
 
 @Composable
-private fun Finished(state: QuizState.Finished, onRestart: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun Finished(state: QuizState.Finished, onRestart: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(stringResource(R.string.quiz_result_title), style = MaterialTheme.typography.headlineSmall)
             Text(
@@ -206,7 +201,7 @@ private val previewQuestion = QuizQuestion(
 @Composable
 private fun Preview(state: QuizState) {
     VocabBuilderTheme {
-        QuizScreenContent(state, onPick = {}, onNext = {}, onRestart = {}, onSpeak = {}, onSearchWords = {})
+        QuizScreenContent(state, onPick = {}, onNext = {}, onRestart = {}, onSpeak = {}, onSearchWords = {}, onBack = {})
     }
 }
 

@@ -6,14 +6,15 @@
 - **Tra từ**: gọi [Free Dictionary API](https://dictionaryapi.dev/) lấy phiên âm, từ loại, nghĩa, ví dụ; báo lỗi rõ
   khi không có mạng, không tìm thấy từ hoặc máy chủ lỗi, có nút thử lại. Lưu **lịch sử tra** gần đây.
   Từ đã tra được lưu đệm để xem lại khi mất mạng; **gợi ý khi gõ** qua [Datamuse API](https://www.datamuse.com/api/).
-- **Phát âm**: Android `TextToSpeech` API.
+- **Phát âm**: Android `TextToSpeech` API; chọn giọng Anh – Mỹ / Anh – Anh và tốc độ đọc.
 - **Sổ từ**: lưu từ vào Room (SQLite) để học offline; tìm kiếm, lọc (tất cả / chưa nhớ / đã biết / yêu thích),
   sửa nghĩa và ví dụ, xóa, đánh dấu **yêu thích** và **đã biết**.
 - **Thẻ lật** (flashcard): lật thẻ, đánh dấu đã biết / chưa nhớ; ưu tiên từ đến hạn theo **lịch ôn ngắt quãng**
   (Leitner: 1, 2, 4, 8, 16, 32 ngày).
-- **Trắc nghiệm**: 4 đáp án lấy từ chính sổ từ, chấm điểm, xem lại câu sai; kết quả được lưu lại.
+- **Trắc nghiệm** 4 chế độ: chọn nghĩa, điền từ vào câu ví dụ, nghe rồi gõ, nối từ với nghĩa; chấm điểm, xem lại câu sai; kết quả được lưu lại.
 - **Thống kê**: số từ đã biết, tỉ lệ đúng, từ hay sai, lịch sử từng bài trắc nghiệm.
-- **Từ của ngày**, **chuỗi ngày học** và **nhắc học** lúc 19:00 (WorkManager, Android 13+ xin quyền thông báo).
+- **Từ của ngày**, **chuỗi ngày học** và **nhắc học** hằng ngày (WorkManager, Android 13+ xin quyền thông báo).
+- **Cài đặt**: giọng đọc, giao diện sáng / tối / theo hệ thống, bật tắt và chọn giờ nhắc học.
 - **Màn chào mừng** ở lần mở đầu tiên.
 
 ## Công nghệ
@@ -34,6 +35,7 @@ app/src/main/java/com/uit/vocabbuilder/
 ├── domain/                  Hợp đồng giữa các module, không phụ thuộc Android
 │   ├── model/               WordDetail, Word, LookupResult, Quiz…
 │   ├── repository/          DictionaryRepository, SavedWordRepository, SearchHistoryRepository, QuizRepository
+│   ├── settings/            Tùy chọn của người dùng
 │   ├── study/               Từ của ngày, chuỗi ngày học
 │   └── Speaker.kt           Interface phát âm
 ├── data/
@@ -51,7 +53,8 @@ app/src/main/java/com/uit/vocabbuilder/
 │   ├── detail/              Chi tiết từ, lưu / yêu thích
 │   ├── saved/               Sổ từ: tìm, lọc, sửa, xóa
 │   ├── flashcard/           Thẻ lật
-│   ├── quiz/                Trắc nghiệm
+│   ├── quiz/                Trắc nghiệm (4 chế độ)
+│   ├── settings/            Cài đặt
 │   └── statistics/          Thống kê, xem lại bài làm
 ├── VocabApp.kt              Khởi tạo repository / TTS (DI thủ công)
 └── MainActivity.kt          Màn chào mừng hoặc khung chính (MainContent)
