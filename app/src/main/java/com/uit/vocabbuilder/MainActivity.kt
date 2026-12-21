@@ -1,5 +1,12 @@
 package com.uit.vocabbuilder
 
+import com.uit.vocabbuilder.reminder.ReminderScheduler
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
+import com.uit.vocabbuilder.ui.theme.isDark
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -46,7 +53,13 @@ class MainActivity : ComponentActivity() {
         val app = application as VocabApp
         val welcome = WelcomePrefs(this)
         setContent {
-            VocabBuilderTheme {
+            val settings by app.settingsRepository.settings.collectAsStateWithLifecycle()
+            val dark = settings.theme.isDark()
+            SideEffect {
+                // Nút điều hướng của hệ thống phải đọc được trên thanh tab trắng / tối của app.
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !dark
+            }
+            VocabBuilderTheme(darkTheme = dark) {
                 // null = đang kiểm tra (prefs + sổ từ, chạy nền); chỉ vẽ nền trong lúc chờ.
                 var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
                 LaunchedEffect(Unit) {
@@ -56,7 +69,9 @@ class MainActivity : ComponentActivity() {
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 LaunchedEffect(showWelcome) {
-                    if (showWelcome == false && NotificationPermission.shouldAsk(this@MainActivity)) {
+                    if (showWelcome == false && settings.reminderEnabled &&
+                        NotificationPermission.shouldAsk(this@MainActivity)
+                    ) {
                         NotificationPermission.markAsked(this@MainActivity)
                         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
@@ -84,6 +99,8 @@ class MainActivity : ComponentActivity() {
                         studyStreak = app.studyStreak,
                         quizRepository = app.quizRepository,
                         speaker = app.tts,
+                        settingsRepository = app.settingsRepository,
+                        onReminderChanged = { ReminderScheduler.reschedule(app, it) },
                         startTab = startTab,
                         onStartTabOpened = { startTab = null },
                     )
@@ -106,6 +123,8 @@ internal fun MainContent(
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
     speaker: Speaker,
+    settingsRepository: SettingsRepository,
+    onReminderChanged: (AppSettings) -> Unit,
     startTab: String? = null,
     onStartTabOpened: () -> Unit = {},
 ) {
@@ -138,6 +157,8 @@ internal fun MainContent(
                 studyStreak = studyStreak,
                 quizRepository = quizRepository,
                 speaker = speaker,
+                settingsRepository = settingsRepository,
+                onReminderChanged = onReminderChanged,
                 modifier = Modifier.padding(innerPadding)
             )
         }

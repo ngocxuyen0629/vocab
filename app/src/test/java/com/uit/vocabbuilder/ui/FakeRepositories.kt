@@ -1,5 +1,7 @@
 package com.uit.vocabbuilder.ui
 
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.Meaning
 import com.uit.vocabbuilder.domain.model.SaveResult
@@ -139,5 +141,13 @@ class FakeSuggestionRepository(private val byPrefix: Map<String, List<String>> =
     override suspend fun suggest(prefix: String): List<String> {
         requested += prefix
         return byPrefix[prefix].orEmpty()
+    }
+}
+
+class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+    override val settings = MutableStateFlow(initial)
+
+    override fun update(transform: (AppSettings) -> AppSettings) {
+        settings.value = transform(settings.value)
     }
 }

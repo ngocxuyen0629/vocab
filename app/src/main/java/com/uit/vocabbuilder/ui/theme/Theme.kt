@@ -1,5 +1,6 @@
 package com.uit.vocabbuilder.ui.theme
 
+import com.uit.vocabbuilder.domain.settings.ThemeMode
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +87,14 @@ private val AppShapes = Shapes(
 /** Nền của toàn app và màu thanh đầu (xem [com.uit.vocabbuilder.ui.common.AppBackground], [com.uit.vocabbuilder.ui.common.KitHeader]). */
 val LocalBackgroundColor = staticCompositionLocalOf { LightBackground }
 val LocalHeaderColor = staticCompositionLocalOf { Blue }
+
+/** Có dùng bản tối không, theo lựa chọn ở màn Cài đặt. */
+@Composable
+fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
 
 /**
  * Theme của app: bảng màu xanh đặc cố định (không lấy màu hệ thống) để app giống thiết kế trên

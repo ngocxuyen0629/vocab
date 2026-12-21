@@ -1,5 +1,7 @@
 package com.uit.vocabbuilder.ui
 
+import com.uit.vocabbuilder.domain.settings.Accent
+import com.uit.vocabbuilder.domain.settings.AppSettings
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -65,6 +67,8 @@ class MainFlowTest {
     private lateinit var db: AppDatabase
     private val dictionary = FakeDictionary()
     private val spoken = mutableListOf<String>()
+    private val settings = FakeSettingsRepository()
+    private val rescheduled = mutableListOf<AppSettings>()
 
     @Before
     fun setUp() {
@@ -82,6 +86,8 @@ class MainFlowTest {
                     studyStreak = StudyStreak.None,
                     quizRepository = QuizRepositoryImpl(db.quizDao()),
                     speaker = { spoken += it },
+                    settingsRepository = settings,
+                    onReminderChanged = { rescheduled += it },
                 )
             }
         }
@@ -181,6 +187,21 @@ class MainFlowTest {
         tab("Thẻ lật").tap()
         waitForText("Chưa có từ để học")
         rule.onNodeWithText("Tra từ ngay", ignoreCase = true).tap()
+        waitForText("Tra từ điển")
+    }
+
+    @Test
+    fun settings_areSavedAndReminderIsRescheduled() {
+        rule.onNodeWithContentDescription("Cài đặt").tap()
+        waitForText("Giọng đọc")
+        rule.onNodeWithText("Anh – Anh").tap()
+        rule.onNodeWithText("Nghe thử", ignoreCase = true).tap()
+        rule.onNodeWithText("Nhắc học hằng ngày").tap()
+        assertEquals(Accent.UK, settings.settings.value.accent)
+        assertEquals(1, spoken.size)
+        assertEquals(listOf(false), rescheduled.map { it.reminderEnabled })
+
+        rule.onNodeWithContentDescription("Quay lại").tap()
         waitForText("Tra từ điển")
     }
 

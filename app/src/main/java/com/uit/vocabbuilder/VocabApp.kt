@@ -1,5 +1,7 @@
 package com.uit.vocabbuilder
 
+import com.uit.vocabbuilder.data.repository.PrefsSettingsRepository
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
@@ -45,6 +47,8 @@ class VocabApp : Application() {
         private set
     lateinit var studyStreak: StudyStreak
         private set
+    lateinit var settingsRepository: SettingsRepository
+        private set
 
     // Timeout rõ ràng để mạng treo báo lỗi (LookupError.Network) thay vì chờ vô hạn.
     private val httpClient: OkHttpClient by lazy {
@@ -79,8 +83,9 @@ class VocabApp : Application() {
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())
-        tts = TtsManager(this)
-        ReminderScheduler.schedule(this)
+        settingsRepository = PrefsSettingsRepository(getSharedPreferences("settings", MODE_PRIVATE))
+        tts = TtsManager(this) { settingsRepository.settings.value }
+        ReminderScheduler.ensureScheduled(this, settingsRepository.settings.value)
         studyStreak = PrefsStudyStreak(getSharedPreferences("study_streak", MODE_PRIVATE))
     }
 }

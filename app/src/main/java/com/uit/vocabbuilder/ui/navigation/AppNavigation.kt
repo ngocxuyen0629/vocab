@@ -1,5 +1,9 @@
 package com.uit.vocabbuilder.ui.navigation
 
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
+import com.uit.vocabbuilder.ui.settings.SettingsScreen
+import com.uit.vocabbuilder.ui.settings.SettingsViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -44,6 +48,8 @@ fun AppNavigation(
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
     speaker: Speaker,
+    settingsRepository: SettingsRepository,
+    onReminderChanged: (AppSettings) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -57,6 +63,14 @@ fun AppNavigation(
                 onOpenWord = { word ->
                     if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
                 },
+                onOpenSettings = { if (entry.isResumed()) navController.navigate(Routes.SETTINGS) },
+            )
+        }
+        composable(Routes.SETTINGS) { entry ->
+            SettingsScreen(
+                vm = viewModel(factory = factory { SettingsViewModel(settingsRepository, onReminderChanged) }),
+                speaker = speaker,
+                onBack = { if (entry.isResumed()) navController.popBackStack() },
             )
         }
         composable(
