@@ -19,7 +19,7 @@
 
     <!-- Home / Search -->
     <string name="search_title">Tra từ điển</string>
-    <string name="search_subtitle">Tra phiên âm, nghĩa và ví dụ của từ tiếng Anh</string>
+    <string name="search_subtitle">Phiên âm, nghĩa và ví dụ</string>
     <string name="search_hint">Nhập từ tiếng Anh</string>
     <string name="search_action">Tra từ</string>
     <string name="search_clear">Xóa nội dung</string>

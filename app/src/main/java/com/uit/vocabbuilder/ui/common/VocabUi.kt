@@ -33,11 +33,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,7 +65,10 @@ import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 /** Nền phẳng của app; đặt dưới cùng để các màn (nền trong suốt) nằm trên. */
 @Composable
 fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.background(LocalBackgroundColor.current), content = content)
+    // Không có Surface bọc ngoài nên phải tự đặt màu chữ; thiếu thì chữ không ghi màu sẽ đen cả ở bản tối.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Box(modifier.background(LocalBackgroundColor.current), content = content)
+    }
 }
 
 /** Bóng xám rất nhẹ (không bóng màu) cho thẻ / nút nổi. */
