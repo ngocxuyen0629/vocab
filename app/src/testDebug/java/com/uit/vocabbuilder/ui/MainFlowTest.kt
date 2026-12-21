@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -50,6 +52,8 @@ import org.robolectric.shadows.ShadowLooper
 /**
  * Test end-to-end luồng chính (issue #21): dựng đúng khung [MainContent] của app với Room trong bộ nhớ
  * và repository thật; chỉ thay API từ điển bằng bản giả để chạy offline, không cần emulator.
+ *
+ * Nằm ở `src/testDebug` vì Activity của Compose test (`ui-test-manifest`) chỉ có trong bản debug.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -106,8 +110,10 @@ class MainFlowTest {
         tab("Thẻ lật").tap()
         waitForText("Thẻ 1 / 2")
         rule.onNodeWithContentDescription("Phát âm", substring = true).tap()
+        flipCard()
         rule.onNodeWithText("Đã biết").tap()
         waitForText("Thẻ 2 / 2")
+        flipCard()
         rule.onNodeWithText("Đã biết").tap()
         waitForText("Xong lượt học!")
         waitForText("Đã biết 2 từ, còn 0 từ chưa nhớ.")
@@ -198,6 +204,14 @@ class MainFlowTest {
         waitForText("Tra từ điển")
     }
 
+    /** Chạm vào thẻ để lật; trước khi lật thì chưa được đánh dấu. */
+    private fun flipCard() {
+        val word = WORDS.keys.first { exists(it) }
+        rule.onNodeWithText("Đã biết").assertIsNotEnabled()
+        rule.onNode(hasText(word) and hasClickAction()).tap()
+        waitForText(WORDS.getValue(word))
+    }
+
     /** Bấm đáp án đúng (hoặc sai) của câu đang hiện, dựa vào từ trong câu hỏi. */
     private fun answer(correct: Boolean) {
         val word = WORDS.keys.first { exists("Nghĩa của “$it” là gì?") }
@@ -212,8 +226,9 @@ class MainFlowTest {
     /**
      * Bấm qua hành động OnClick của nút (chạy đúng onClick thật). Không dùng performClick vì trên
      * Robolectric cửa sổ nhỏ hơn bố cục 891dp, chạm ở nửa dưới (thanh tab) không tới được nút.
+     * Gọi thẳng OnClick thì nút đang khóa vẫn chạy, nên phải kiểm tra nút đang bật trước.
      */
-    private fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
+    private fun SemanticsNodeInteraction.tap() = assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
 
     private fun exists(text: String, substring: Boolean = false) =
         rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()

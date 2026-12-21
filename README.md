@@ -80,7 +80,7 @@ mỗi Pull Request.
 
 | Nhóm | Ví dụ |
 |------|-------|
-| End-to-end UI | `ui/MainFlowTest`: dựng khung chính của app với Room trong bộ nhớ và từ điển giả, đi hết luồng tra từ → lưu → sổ từ → thẻ lật → trắc nghiệm → thống kê; lỗi mạng rồi thử lại; từ không tồn tại; sổ từ trống |
+| End-to-end UI | `ui/MainFlowTest` (`src/testDebug`): dựng khung chính của app với Room trong bộ nhớ và từ điển giả, đi hết luồng tra từ → lưu → sổ từ → thẻ lật → trắc nghiệm → thống kê; lỗi mạng rồi thử lại; từ không tồn tại; sổ từ trống |
 | ViewModel | `SearchViewModelTest`, `WordDetailViewModelTest`, `QuizViewModelTest`… |
 | Repository / DAO / migration | `SavedWordRepositoryImplTest`, `WordDaoTest`, `MigrationTest`… |
 | API | `DictionaryMapperTest`, `DictionaryRepositoryImplTest` (JSON mẫu trong `test/resources`) |
