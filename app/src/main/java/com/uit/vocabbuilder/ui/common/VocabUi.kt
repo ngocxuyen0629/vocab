@@ -5,11 +5,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,6 +46,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.ui.theme.LocalBackgroundColor
 import com.uit.vocabbuilder.ui.theme.LocalHeaderColor
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
@@ -213,9 +218,9 @@ fun KitHeader(
                 if (subtitle != null) {
                     Text(
                         subtitle.uppercase(),
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
                         letterSpacing = 1.2.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp),
@@ -317,6 +322,15 @@ fun Pill(
             Spacer(Modifier.width(4.dp))
         }
         Text(text, color = content, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** Vòng xoay giữa màn khi đang tải; TalkBack đọc "Đang tải". */
+@Composable
+fun LoadingState(modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.loading)
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(Modifier.semantics { contentDescription = label })
     }
 }
 

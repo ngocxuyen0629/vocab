@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,6 +38,9 @@ import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.LoadingState
+import com.uit.vocabbuilder.ui.common.MessageState
+import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
@@ -76,8 +78,10 @@ fun QuizScreenContent(
             .padding(16.dp)
     ) {
         when (state) {
-            QuizState.Loading, QuizState.Saving -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            is QuizState.NotEnough -> Centered(
+            QuizState.Loading, QuizState.Saving -> LoadingState()
+            is QuizState.NotEnough -> MessageState(
+                icon = AppIcons.CheckBox,
+                modifier = Modifier.fillMaxSize(),
                 title = stringResource(R.string.quiz_not_enough_title),
                 // Đủ số từ mà vẫn không ra được câu: các từ đều cùng nghĩa nên không có đáp án sai.
                 body = if (state.wordCount >= StudyRules.QUIZ_MIN_WORDS) {
@@ -85,7 +89,7 @@ fun QuizScreenContent(
                 } else {
                     stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS)
                 },
-            ) { Button(onClick = onSearchWords) { Text(stringResource(R.string.saved_empty_action)) } }
+            ) { PillButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp) }
             is QuizState.Playing -> Playing(state, onPick, onNext, onSpeak)
             is QuizState.Finished -> Finished(state, onRestart)
         }
@@ -191,21 +195,6 @@ private fun WrongAnswer(answer: QuizAnswerInput) {
             Text(stringResource(R.string.quiz_your_answer, answer.chosenAnswer), color = MaterialTheme.colorScheme.error)
             Text(stringResource(R.string.quiz_correct_answer, answer.correctAnswer), color = MaterialTheme.colorScheme.primary)
         }
-    }
-}
-
-@Composable
-private fun Centered(title: String, body: String, action: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
-        action()
     }
 }
 
