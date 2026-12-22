@@ -1,0 +1,274 @@
+package com.uit.vocabbuilder.ui
+
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
+import com.uit.vocabbuilder.MainContent
+import com.uit.vocabbuilder.data.inMemoryDb
+import com.uit.vocabbuilder.data.local.database.AppDatabase
+import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
+import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
+import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
+import com.uit.vocabbuilder.domain.model.Definition
+import com.uit.vocabbuilder.domain.model.LookupError
+import com.uit.vocabbuilder.domain.model.LookupResult
+import com.uit.vocabbuilder.domain.model.Meaning
+import com.uit.vocabbuilder.domain.model.WordDetail
+import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * Test end-to-end luồng chính (issue #21): dựng đúng khung [MainContent] của app với Room trong bộ nhớ
+ * và repository thật; chỉ thay API từ điển bằng bản giả để chạy offline, không cần emulator.
+ *
+ * Nằm ở `src/testDebug` vì Activity của Compose test (`ui-test-manifest`) chỉ có trong bản debug.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w411dp-h891dp")
+class MainFlowTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private lateinit var db: AppDatabase
+    private val dictionary = FakeDictionary()
+    private val spoken = mutableListOf<String>()
+
+    @Before
+    fun setUp() {
+        db = inMemoryDb()
+        rule.setContent {
+            VocabBuilderTheme {
+                MainContent(
+                    dictionaryRepository = { dictionary },
+                    savedWordRepository = SavedWordRepositoryImpl(db.wordDao()),
+                    searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao()),
+                    // Gợi ý khi gõ gọi mạng: tắt trong test để chạy offline.
+                    suggestionRepository = object : WordSuggestionRepository {
+                        override suspend fun suggest(prefix: String) = emptyList<String>()
+                    },
+                    studyStreak = StudyStreak.None,
+                    quizRepository = QuizRepositoryImpl(db.quizDao()),
+                    speaker = { spoken += it },
+                )
+            }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun searchSaveStudyQuizAndReviewStatistics() {
+        // Tra và lưu hai từ.
+        searchAndSave("apple")
+        searchAndSave("cat")
+        waitForText("Tra gần đây")
+        waitForText("apple")
+
+        // Sổ từ có đủ hai từ vừa lưu.
+        tab("Sổ từ").tap()
+        waitForText("Sổ từ vựng")
+        waitForText(APPLE)
+        waitForText(CAT)
+
+        // Thẻ lật: đánh dấu đã biết cả hai thẻ.
+        tab("Thẻ lật").tap()
+        waitForText("Thẻ 1 / 2")
+        rule.onNodeWithContentDescription("Phát âm", substring = true).tap()
+        flipCard()
+        rule.onNodeWithText("Đã biết").tap()
+        waitForText("Thẻ 2 / 2")
+        flipCard()
+        rule.onNodeWithText("Đã biết").tap()
+        waitForText("Xong lượt học!")
+        waitForText("Đã biết 2 từ, còn 0 từ chưa nhớ.")
+        assertEquals(1, spoken.size)
+
+        // Trắc nghiệm: câu đầu trả lời đúng, câu sau trả lời sai.
+        tab("Trắc nghiệm").tap()
+        waitForText("Câu 1 / 2")
+        answer(correct = true)
+        waitForText("Chính xác!")
+        rule.onNodeWithText("Câu tiếp").tap()
+        waitForText("Câu 2 / 2")
+        answer(correct = false)
+        waitForText("Chưa đúng, đáp án đúng được tô xanh.")
+        rule.onNodeWithText("Xem kết quả").tap()
+        waitForText("1 / 2")
+        waitForText("Các câu sai")
+
+        // Thống kê đọc lại kết quả đã lưu, mở được bài vừa làm.
+        tab("Thống kê").tap()
+        waitForText("Đúng 1 / 2 câu")
+        val list = rule.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Lịch sử bài làm"))
+        list.performScrollToNode(hasText("50%"))
+        // "50%" có cả ở ô Tỉ lệ đúng; lấy dòng bài làm (bấm được).
+        rule.onNode(hasText("50%") and hasClickAction()).tap()
+        waitForText("Xem lại bài làm")
+        waitForText("Câu 1:", substring = true)
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Đúng 1 / 2 câu")
+
+        // Dữ liệu đã thật sự nằm trong DB.
+        runBlocking {
+            assertEquals(2, db.wordDao().observeAll().first().count { it.isKnown })
+            assertEquals(1, db.quizDao().observeSessions().first().size)
+        }
+    }
+
+    @Test
+    fun lookupWithoutNetwork_showsErrorThenRetrySucceeds() {
+        dictionary.offline = true
+        search("apple")
+        waitForText("Không có kết nối mạng")
+
+        dictionary.offline = false
+        rule.onNodeWithText("Thử lại").tap()
+        waitForText(APPLE)
+        waitForText("Lưu từ")
+    }
+
+    @Test
+    fun unknownWord_showsNotFoundAndGoesBackToSearch() {
+        search("qwerty")
+        waitForText("Không tìm thấy “qwerty”")
+
+        rule.onNodeWithText("Tra từ khác").tap()
+        waitForText("Tra từ điển")
+    }
+
+    @Test
+    fun emptyNotebook_studyTabsPointBackToSearch() {
+        tab("Trắc nghiệm").tap()
+        waitForText("Chưa đủ từ để làm trắc nghiệm")
+
+        tab("Thẻ lật").tap()
+        waitForText("Chưa có từ để học")
+        rule.onNodeWithText("Tra từ ngay").tap()
+        waitForText("Tra từ điển")
+    }
+
+    // ---- Thao tác ----
+
+    private fun search(word: String) {
+        waitForText("Tra từ điển")
+        val field = rule.onNode(hasSetTextAction())
+        // Ô tìm giữ chữ của lần tra trước khi quay lại màn này.
+        field.performTextClearance()
+        field.performTextInput(word)
+        field.performImeAction()
+    }
+
+    private fun searchAndSave(word: String) {
+        search(word)
+        waitForText(dictionary.definitionOf(word))
+        rule.onNodeWithText("Lưu từ").tap()
+        waitForText("Đã lưu vào sổ")
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Tra từ điển")
+    }
+
+    /** Chạm vào thẻ để lật; trước khi lật thì chưa được đánh dấu. */
+    private fun flipCard() {
+        val word = WORDS.keys.first { exists(it) }
+        rule.onNodeWithText("Đã biết").assertIsNotEnabled()
+        rule.onNode(hasText(word) and hasClickAction()).tap()
+        waitForText(WORDS.getValue(word))
+    }
+
+    /** Bấm đáp án đúng (hoặc sai) của câu đang hiện, dựa vào từ trong câu hỏi. */
+    private fun answer(correct: Boolean) {
+        val word = WORDS.keys.first { exists("Nghĩa của “$it” là gì?") }
+        val option = if (correct) WORDS.getValue(word) else WORDS.filterKeys { it != word }.values.first()
+        rule.onNodeWithText(option).tap()
+    }
+
+    /** Tab ở thanh điều hướng dưới (nút trong màn có thể trùng chữ, nên lọc theo vai trò Tab). */
+    private fun tab(label: String): SemanticsNodeInteraction =
+        rule.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+
+    /**
+     * Bấm qua hành động OnClick của nút (chạy đúng onClick thật). Không dùng performClick vì trên
+     * Robolectric cửa sổ nhỏ hơn bố cục 891dp, chạm ở nửa dưới (thanh tab) không tới được nút.
+     * Gọi thẳng OnClick thì nút đang khóa vẫn chạy, nên phải kiểm tra nút đang bật trước.
+     */
+    private fun SemanticsNodeInteraction.tap() = assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun exists(text: String, substring: Boolean = false) =
+        rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+    /** Room và ViewModel chạy bất đồng bộ, nên chờ chữ xuất hiện thay vì kiểm tra ngay. */
+    private fun waitForText(text: String, substring: Boolean = false) {
+        // Robolectric: test chạy trên main thread, nên tự xử lý việc Room / coroutine gửi về main và
+        // tự đẩy đồng hồ khung hình để hiệu ứng chuyển màn của NavHost chạy xong.
+        val deadline = System.currentTimeMillis() + TIMEOUT
+        while (!exists(text, substring)) {
+            if (System.currentTimeMillis() > deadline) {
+                throw AssertionError("Không thấy \"$text\". Màn hình:\n" + rule.onRoot().printToString())
+            }
+            ShadowLooper.idleMainLooper()
+            rule.mainClock.advanceTimeBy(FRAME_MS)
+            Thread.sleep(5)
+        }
+    }
+
+
+    /** Từ điển giả: chỉ biết [WORDS]; [offline] = true thì trả lỗi mạng. */
+    private class FakeDictionary : DictionaryRepository {
+        @Volatile var offline = false
+
+        fun definitionOf(word: String) = WORDS.getValue(word)
+
+        override suspend fun lookup(word: String): LookupResult {
+            if (offline) return LookupResult.Failed(LookupError.Network)
+            val definition = WORDS[word] ?: return LookupResult.Failed(LookupError.NotFound)
+            return LookupResult.Found(
+                WordDetail(word, "/$word/", listOf(Meaning("noun", listOf(Definition(definition, null))))),
+            )
+        }
+    }
+
+    private companion object {
+        const val TIMEOUT = 5_000L
+        const val FRAME_MS = 16L
+        const val APPLE = "A round fruit with red or green skin."
+        const val CAT = "A small animal kept as a pet."
+        val WORDS = mapOf("apple" to APPLE, "cat" to CAT)
+    }
+}

@@ -62,9 +62,14 @@ dependencies {
     implementation(libs.okhttp.logging)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Activity rỗng để test UI dựng giao diện (chỉ bản debug).
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // Test UI end-to-end chạy trên Robolectric, không cần emulator.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }

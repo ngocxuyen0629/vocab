@@ -3,10 +3,18 @@
 Ứng dụng Android (Kotlin) tra từ điển và luyện từ vựng — Đồ án nhóm 2: API & dịch vụ web (SE114).
 
 ## Tính năng
-- **Tra từ**: gọi [Free Dictionary API](https://dictionaryapi.dev/) lấy phiên âm, nghĩa, ví dụ.
+- **Tra từ**: gọi [Free Dictionary API](https://dictionaryapi.dev/) lấy phiên âm, từ loại, nghĩa, ví dụ; báo lỗi rõ
+  khi không có mạng, không tìm thấy từ hoặc máy chủ lỗi, có nút thử lại. Lưu **lịch sử tra** gần đây.
+  Từ đã tra được lưu đệm để xem lại khi mất mạng; **gợi ý khi gõ** qua [Datamuse API](https://www.datamuse.com/api/).
 - **Phát âm**: Android `TextToSpeech` API.
-- **Lưu từ**: lưu vào Room (SQLite) để ôn tập offline.
-- **Thẻ lật** (flashcard) và **trắc nghiệm** từ danh sách đã lưu.
+- **Sổ từ**: lưu từ vào Room (SQLite) để học offline; tìm kiếm, lọc (tất cả / chưa nhớ / đã biết / yêu thích),
+  sửa nghĩa và ví dụ, xóa, đánh dấu **yêu thích** và **đã biết**.
+- **Thẻ lật** (flashcard): lật thẻ, đánh dấu đã biết / chưa nhớ; ưu tiên từ đến hạn theo **lịch ôn ngắt quãng**
+  (Leitner: 1, 2, 4, 8, 16, 32 ngày).
+- **Trắc nghiệm**: 4 đáp án lấy từ chính sổ từ, chấm điểm, xem lại câu sai; kết quả được lưu lại.
+- **Thống kê**: số từ đã biết, tỉ lệ đúng, từ hay sai, lịch sử từng bài trắc nghiệm.
+- **Từ của ngày**, **chuỗi ngày học** và **nhắc học** lúc 19:00 (WorkManager, Android 13+ xin quyền thông báo).
+- **Màn chào mừng** ở lần mở đầu tiên.
 
 ## Công nghệ
 | Công nghệ | Mục đích |
@@ -16,36 +24,38 @@
 | Jetpack Compose + Material 3 | Xây dựng giao diện Android Native |
 | Retrofit + OkHttp | Gọi REST API và xử lý HTTP |
 | Room Database | Lưu trữ dữ liệu cục bộ (SQLite) |
+| WorkManager | Nhắc học hằng ngày |
 | Kotlin Coroutines + Flow | Xử lý bất đồng bộ và luồng dữ liệu |
 | Git + GitHub | Quản lý source code và làm việc nhóm |
 
 ## Cấu trúc
 ```
 app/src/main/java/com/uit/vocabbuilder/
+├── domain/                  Hợp đồng giữa các module, không phụ thuộc Android
+│   ├── model/               WordDetail, Word, LookupResult, Quiz…
+│   ├── repository/          DictionaryRepository, SavedWordRepository, SearchHistoryRepository, QuizRepository
+│   ├── study/               Từ của ngày, chuỗi ngày học
+│   └── Speaker.kt           Interface phát âm
 ├── data/
-│   ├── remote/
-│   │   ├── api/         DictionaryApi            (Retrofit interface, gọi Free Dictionary API)
-│   │   └── dto/         DictionaryDto            (model JSON trả về từ API)
-│   ├── local/
-│   │   ├── entity/      SavedWord                (bảng Room)
-│   │   ├── dao/         WordDao                  (truy vấn Room)
-│   │   └── database/    AppDatabase
-│   ├── mapper/          DictionaryMapper         (DTO -> SavedWord)
-│   └── repository/      WordRepository           (gộp API + Room)
-├── tts/                 TtsManager               (TextToSpeech phát âm)
+│   ├── remote/              DictionaryApi (Retrofit), DTO, mapper DTO -> domain
+│   ├── local/               Room: entity, dao, database (+ Migrations), mapper entity <-> domain
+│   └── repository/          Cài đặt các interface trong domain/repository
+├── tts/                     TtsManager (TextToSpeech, cài đặt Speaker)
+├── reminder/                Nhắc học hằng ngày (WorkManager, thông báo)
 ├── ui/
-│   ├── navigation/      AppNavHost               (bottom navigation 4 tab)
-│   ├── common/          ViewModelFactory         (code dùng chung của UI)
-│   ├── search/          SearchScreen, SearchViewModel        (tra từ, lịch sử tra)
-│   ├── saved/           SavedScreen, SavedWordsViewModel     (sổ từ: tìm kiếm, lọc, sửa, xóa)
-│   ├── flashcard/       FlashcardScreen                      (thẻ lật)
-│   └── quiz/            QuizScreen                           (trắc nghiệm)
-├── VocabApp.kt          (khởi tạo repository/TTS thủ công)
-└── MainActivity.kt
+│   ├── theme/               Màu, font Nunito, theme Material 3
+│   ├── common/              Component dùng chung, icon, ViewModelFactory, StudyRules
+│   ├── navigation/          AppNavigation, thanh tab dưới (5 tab), Screen
+│   ├── welcome/             Màn chào mừng
+│   ├── search/              Tra từ, lịch sử tra
+│   ├── detail/              Chi tiết từ, lưu / yêu thích
+│   ├── saved/               Sổ từ: tìm, lọc, sửa, xóa
+│   ├── flashcard/           Thẻ lật
+│   ├── quiz/                Trắc nghiệm
+│   └── statistics/          Thống kê, xem lại bài làm
+├── VocabApp.kt              Khởi tạo repository / TTS (DI thủ công)
+└── MainActivity.kt          Màn chào mừng hoặc khung chính (MainContent)
 ```
-
-> `SavedViewModel` (bản cũ, dùng `WordRepository`) còn dùng cho Thẻ lật và Trắc nghiệm tới khi hai màn này
-> chuyển sang `SavedWordRepository.studyWords` / `distractors` (S4).
 
 Phạm vi, kiến trúc MVVM và hợp đồng dữ liệu giữa các module: xem [docs/architecture.md](docs/architecture.md).
 
@@ -63,6 +73,19 @@ Nạp dữ liệu mẫu để demo (40 từ, lịch sử tra, 3 bài trắc nghi
 Schema và test của database: xem [docs/database-schema.md](docs/database-schema.md).
 
 `local.properties` (đường dẫn Android SDK) do Android Studio tự tạo, **không commit**.
+
+## Kiểm thử
+Toàn bộ test chạy trên JVM bằng Robolectric (`./gradlew testDebugUnitTest`), không cần emulator, và chạy trên CI ở
+mỗi Pull Request.
+
+| Nhóm | Ví dụ |
+|------|-------|
+| End-to-end UI | `ui/MainFlowTest` (`src/testDebug`): dựng khung chính của app với Room trong bộ nhớ và từ điển giả, đi hết luồng tra từ → lưu → sổ từ → thẻ lật → trắc nghiệm → thống kê; lỗi mạng rồi thử lại; từ không tồn tại; sổ từ trống |
+| ViewModel | `SearchViewModelTest`, `WordDetailViewModelTest`, `QuizViewModelTest`… |
+| Repository / DAO / migration | `SavedWordRepositoryImplTest`, `WordDaoTest`, `MigrationTest`… |
+| API | `DictionaryMapperTest`, `DictionaryRepositoryImplTest` (JSON mẫu trong `test/resources`) |
+
+Kịch bản demo và checklist kiểm tra trên máy thật: [docs/demo.md](docs/demo.md).
 
 ## Quy ước Git
 
@@ -111,10 +134,9 @@ chore(build): bump Room to 2.6.1
 - `git pull --rebase origin main` trước khi tạo PR để tránh conflict.
 - Merge xong thì xóa nhánh.
 
-## Phân công (gợi ý)
-| Phần | Người phụ trách |
-|------|-----------------|
-| API + Repository | |
-| Room + màn Đã lưu | |
-| Thẻ lật + TTS | |
-| Trắc nghiệm + UI/theme | |
+## Phân công
+| Thành viên | Phần phụ trách |
+|------------|----------------|
+| TV1 – Xuyến | API từ điển, Repository tra từ, TTS, báo cáo kỹ thuật |
+| TV2 – Vy | Room: schema, DAO, migration, sổ từ / lịch sử / kết quả quiz, dữ liệu demo |
+| TV3 – Thịnh | Giao diện, điều hướng, thẻ lật, trắc nghiệm, thống kê, test UI end-to-end |
