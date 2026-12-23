@@ -6,10 +6,12 @@ import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.SearchRecord
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
+import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -114,5 +116,16 @@ class FakeSearchHistoryRepository(initial: List<SearchRecord> = emptyList()) : S
 
     override suspend fun clear() {
         records.value = emptyList()
+    }
+}
+
+/** Bản giả của [TranslationRepository]; [block] quyết định kết quả cho từng lần gọi. */
+class FakeTranslationRepository(
+    private val block: suspend (String) -> TranslationResult = { TranslationResult.Found("xin chào") },
+) : TranslationRepository {
+    val calls = mutableListOf<String>()
+    override suspend fun toVietnamese(word: String): TranslationResult {
+        calls += word
+        return block(word)
     }
 }

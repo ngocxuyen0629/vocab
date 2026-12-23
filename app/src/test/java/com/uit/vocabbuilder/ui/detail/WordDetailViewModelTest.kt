@@ -10,6 +10,8 @@ import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import com.uit.vocabbuilder.ui.FakeSearchHistoryRepository
+import com.uit.vocabbuilder.ui.FakeTranslationRepository
+import com.uit.vocabbuilder.domain.model.TranslationResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,7 +55,7 @@ class WordDetailViewModelTest {
     @Test
     fun `shows loading then success`() = runTest(dispatcher) {
         val gate = CompletableDeferred<LookupResult>()
-        val vm = WordDetailViewModel("hello", FakeDictionary { gate.await() }, FakeSavedWordRepository(), FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { gate.await() }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(LookupState.Loading, vm.state.value.lookup)
@@ -66,7 +68,7 @@ class WordDetailViewModelTest {
 
     @Test
     fun `not found maps to error state`() = runTest(dispatcher) {
-        val vm = WordDetailViewModel("asdf", FakeDictionary { LookupResult.Failed(LookupError.NotFound) }, FakeSavedWordRepository(), FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("asdf", FakeDictionary { LookupResult.Failed(LookupError.NotFound) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(LookupState.Error(LookupError.NotFound), vm.state.value.lookup)
@@ -79,7 +81,7 @@ class WordDetailViewModelTest {
             calls++
             if (calls == 1) LookupResult.Failed(LookupError.Network) else LookupResult.Found(hello)
         }
-        val vm = WordDetailViewModel("hello", dictionary, FakeSavedWordRepository(), FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", dictionary, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(LookupState.Error(LookupError.Network), vm.state.value.lookup)
@@ -93,7 +95,7 @@ class WordDetailViewModelTest {
     @Test
     fun `toggle saves word and reports message`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository()
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -111,7 +113,7 @@ class WordDetailViewModelTest {
     @Test
     fun `toggle on saved word removes it`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository(listOf(savedHello))
-        val vm = WordDetailViewModel("Hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("Hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertTrue(vm.state.value.isSaved)
@@ -125,7 +127,7 @@ class WordDetailViewModelTest {
     @Test
     fun `save failure is reported`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository(saveResult = SaveResult.Failed)
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -142,6 +144,7 @@ class WordDetailViewModelTest {
             FakeDictionary { LookupResult.Failed(LookupError.Network) },
             FakeSavedWordRepository(listOf(savedHello)),
             FakeSearchHistoryRepository(),
+            FakeTranslationRepository(),
         )
         subscribe(vm)
         advanceUntilIdle()
@@ -150,7 +153,7 @@ class WordDetailViewModelTest {
 
     @Test
     fun `network error with unsaved word still shows error`() = runTest(dispatcher) {
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Failed(LookupError.Network) }, FakeSavedWordRepository(), FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Failed(LookupError.Network) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(LookupState.Error(LookupError.Network), vm.state.value.lookup)
@@ -163,6 +166,7 @@ class WordDetailViewModelTest {
             FakeDictionary { LookupResult.Failed(LookupError.NotFound) },
             FakeSavedWordRepository(listOf(savedHello)),
             FakeSearchHistoryRepository(),
+            FakeTranslationRepository(),
         )
         subscribe(vm)
         advanceUntilIdle()
@@ -172,7 +176,7 @@ class WordDetailViewModelTest {
     @Test
     fun `toggle before lookup finishes does nothing`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository()
-        val vm = WordDetailViewModel("hello", FakeDictionary { CompletableDeferred<LookupResult>().await() }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { CompletableDeferred<LookupResult>().await() }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         vm.toggleSave()
         advanceUntilIdle()
@@ -182,7 +186,7 @@ class WordDetailViewModelTest {
     @Test
     fun `successful lookup is recorded in history with dictionary text`() = runTest(dispatcher) {
         val history = FakeSearchHistoryRepository()
-        val vm = WordDetailViewModel("Hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), history)
+        val vm = WordDetailViewModel("Hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), history, FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(listOf("hello"), history.recorded)
@@ -192,7 +196,7 @@ class WordDetailViewModelTest {
     fun `offline fallback to saved data is not recorded in history`() = runTest(dispatcher) {
         val history = FakeSearchHistoryRepository()
         val dictionary = FakeDictionary { LookupResult.Failed(LookupError.Network) }
-        val vm = WordDetailViewModel("hello", dictionary, FakeSavedWordRepository(listOf(savedHello)), history)
+        val vm = WordDetailViewModel("hello", dictionary, FakeSavedWordRepository(listOf(savedHello)), history, FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(LookupState.Success(hello), vm.state.value.lookup)
@@ -203,7 +207,7 @@ class WordDetailViewModelTest {
     fun `failed lookup is not recorded in history`() = runTest(dispatcher) {
         val history = FakeSearchHistoryRepository()
         val dictionary = FakeDictionary { LookupResult.Failed(LookupError.Network) }
-        val vm = WordDetailViewModel("hello", dictionary, FakeSavedWordRepository(), history)
+        val vm = WordDetailViewModel("hello", dictionary, FakeSavedWordRepository(), history, FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertTrue(history.recorded.isEmpty())
@@ -212,7 +216,7 @@ class WordDetailViewModelTest {
     @Test
     fun `toggle favorite on saved word marks and unmarks it`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository(listOf(savedHello))
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertFalse(vm.state.value.isFavorite)
@@ -230,7 +234,7 @@ class WordDetailViewModelTest {
     @Test
     fun `toggle favorite on unsaved word does nothing`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository()
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -243,7 +247,7 @@ class WordDetailViewModelTest {
     @Test
     fun `favorite failure is reported`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository(listOf(savedHello))
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         saved.failWrites = true
@@ -257,7 +261,7 @@ class WordDetailViewModelTest {
     @Test
     fun `removing a favorite word clears favorite state`() = runTest(dispatcher) {
         val saved = FakeSavedWordRepository(listOf(savedHello.copy(isFavorite = true)))
-        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository())
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, saved, FakeSearchHistoryRepository(), FakeTranslationRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertTrue(vm.state.value.isFavorite)
@@ -266,6 +270,57 @@ class WordDetailViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.state.value.isSaved)
         assertFalse(vm.state.value.isFavorite)
+    }
+
+    @Test
+    fun `found word is translated to vietnamese`() = runTest(dispatcher) {
+        val translator = FakeTranslationRepository()
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), translator)
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(TranslationState.Found("xin chào"), vm.state.value.translation)
+        assertEquals(listOf("hello"), translator.calls)
+    }
+
+    @Test
+    fun `translation is loading without blocking the english meaning`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<TranslationResult>()
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository { gate.await() })
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(LookupState.Success(hello), vm.state.value.lookup)
+        assertEquals(TranslationState.Loading, vm.state.value.translation)
+        gate.complete(TranslationResult.Found("xin chào"))
+        advanceUntilIdle()
+        assertEquals(TranslationState.Found("xin chào"), vm.state.value.translation)
+    }
+
+    @Test
+    fun `failed translation keeps the lookup and can be retried`() = runTest(dispatcher) {
+        var ok = false
+        val translator = FakeTranslationRepository { if (ok) TranslationResult.Found("xin chào") else TranslationResult.Unavailable }
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), translator)
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(LookupState.Success(hello), vm.state.value.lookup)
+        assertEquals(TranslationState.Unavailable, vm.state.value.translation)
+
+        ok = true
+        vm.retryTranslation()
+        advanceUntilIdle()
+        assertEquals(TranslationState.Found("xin chào"), vm.state.value.translation)
+    }
+
+    @Test
+    fun `lookup error does not request a translation`() = runTest(dispatcher) {
+        val translator = FakeTranslationRepository()
+        val vm = WordDetailViewModel("asdf", FakeDictionary { LookupResult.Failed(LookupError.NotFound) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), translator)
+        subscribe(vm)
+        advanceUntilIdle()
+        assertTrue(translator.calls.isEmpty())
+        vm.retryTranslation()
+        advanceUntilIdle()
+        assertTrue(translator.calls.isEmpty())
     }
 }
 

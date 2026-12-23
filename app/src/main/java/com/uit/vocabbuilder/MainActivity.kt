@@ -82,6 +82,7 @@ private fun MainContent(app: VocabApp, startTab: String?, onStartTabOpened: () -
             AppNavigation(
                 navController = navController,
                 dictionaryRepository = { app.dictionaryRepository },
+                translationRepository = { app.translationRepository },
                 savedWordRepository = app.savedWordRepository,
                 searchHistoryRepository = app.searchHistoryRepository,
                 quizRepository = app.quizRepository,
