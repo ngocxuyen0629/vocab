@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -111,6 +112,12 @@ private val QuizMode.icon: ImageVector
         QuizMode.MATCHING -> Icons.AutoMirrored.Filled.List
     }
 
+/** Màn thấp hơn mức này (xoay ngang, hoặc bàn phím đang mở) thì thu gọn thanh đầu. */
+private val COMPACT_HEADER_BELOW = 480.dp
+
+/** Phần thân thấp hơn mức này thì không đủ chỗ vừa ghim nút vừa hiện ô nhập: nút cuộn cùng nội dung. */
+private val PIN_BUTTONS_FROM = 260.dp
+
 /**
  * Khung chung của các màn làm bài: thanh đầu có nút quay lại. Đang làm dở ([inProgress]) thì hỏi lại trước
  * khi thoát, vì bài chưa xong không được lưu. [content] nhận hành động thoát (cũng hỏi lại như nút quay lại).
@@ -125,13 +132,17 @@ internal fun QuizFrame(
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val exit = { if (inProgress) confirmExit = true else onBack() }
     BackHandler(enabled = inProgress) { confirmExit = true }
-    Column(Modifier.fillMaxSize()) {
-        KitHeader(
-            title = title,
-            onBack = exit,
-            backDescription = stringResource(R.string.detail_back),
-        )
-        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { content(exit) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < COMPACT_HEADER_BELOW
+        Column(Modifier.fillMaxSize()) {
+            KitHeader(
+                title = title,
+                onBack = exit,
+                backDescription = stringResource(R.string.detail_back),
+                compact = compact,
+            )
+            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = if (compact) 8.dp else 0.dp)) { content(exit) }
+        }
     }
     if (confirmExit) {
         AlertDialog(
@@ -261,56 +272,84 @@ private fun TypingPlaying(
     val q = state.question
     val answered = state.answer != null
     var text by rememberSaveable(state.index, state.questions) { mutableStateOf("") }
-    // Nút nằm ngoài vùng cuộn để luôn thấy được khi bàn phím đang mở.
-    Column(Modifier.fillMaxSize().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.quiz_progress, state.index + 1, state.questions.size),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            LinearProgressIndicator(progress = { (state.index + 1f) / state.questions.size }, modifier = Modifier.fillMaxWidth())
-            if (q.sentence != null) {
-                Text(q.sentence, style = MaterialTheme.typography.titleLarge)
-            } else {
-                PillButton(
-                    stringResource(R.string.quiz_listen_again),
-                    onClick = { onSpeak(q.word) },
-                    outlined = true,
-                    icon = AppIcons.VolumeUp,
+    val scroll = rememberScrollState()
+    val buttons: @Composable () -> Unit = {
+        TypingButtons(state, canCheck = text.isNotBlank(), onCheck = { onSubmit(text) }, onSkip, onNext)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Nút nằm ngoài vùng cuộn để luôn thấy được khi bàn phím đang mở; màn quá thấp thì ưu tiên ô nhập. Ô nhập
+        // phải ở nguyên một chỗ trong cây Compose, không thì mở bàn phím làm nó mất focus.
+        val pinned = maxHeight >= PIN_BUTTONS_FROM
+        if (!pinned) {
+            // Trả lời xong thì kết quả và nút sang câu nằm cuối vùng cuộn.
+            LaunchedEffect(answered) { if (answered) scroll.animateScrollTo(scroll.maxValue) }
+        }
+        Column(Modifier.fillMaxSize().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.quiz_progress, state.index + 1, state.questions.size),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                LinearProgressIndicator(progress = { (state.index + 1f) / state.questions.size }, modifier = Modifier.fillMaxWidth())
+                if (q.sentence != null) {
+                    Text(q.sentence, style = MaterialTheme.typography.titleLarge)
+                } else {
+                    PillButton(
+                        stringResource(R.string.quiz_listen_again),
+                        onClick = { onSpeak(q.word) },
+                        outlined = true,
+                        icon = AppIcons.VolumeUp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Text(
+                    stringResource(R.string.quiz_hint, q.hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.quiz_type_word)) },
+                    readOnly = answered,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        // Bàn phím không được tự sửa / gợi ý đúng từ đang hỏi.
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit(text) }),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (!pinned) buttons()
             }
-            Text(
-                stringResource(R.string.quiz_hint, q.hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(stringResource(R.string.quiz_type_word)) },
-                readOnly = answered,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    // Bàn phím không được tự sửa / gợi ý đúng từ đang hỏi.
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { onSubmit(text) }),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (pinned) buttons()
         }
-        if (!answered) {
+    }
+}
+
+/** Nút Kiểm tra / Không biết, hoặc kết quả và nút sang câu khi đã trả lời. */
+@Composable
+private fun TypingButtons(
+    state: TypingQuizState.Playing,
+    canCheck: Boolean,
+    onCheck: () -> Unit,
+    onSkip: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val q = state.question
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.answer == null) {
             PillButton(
                 stringResource(R.string.quiz_check),
-                onClick = { onSubmit(text) },
-                enabled = text.isNotBlank(),
+                onClick = onCheck,
+                enabled = canCheck,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.quiz_skip)) }

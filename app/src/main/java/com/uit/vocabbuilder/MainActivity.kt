@@ -9,12 +9,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -46,6 +43,7 @@ import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.reminder.NotificationPermission
 import com.uit.vocabbuilder.reminder.ReminderScheduler
 import com.uit.vocabbuilder.ui.common.AppBackground
+import com.uit.vocabbuilder.ui.common.screenEdges
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
 import com.uit.vocabbuilder.ui.navigation.Screen
@@ -169,8 +167,8 @@ internal fun MainContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            // Mỗi màn tự vẽ thanh đầu xanh dưới thanh trạng thái (KitHeader); chỉ chừa chỗ thanh điều hướng.
-            contentWindowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+            // Mỗi màn tự vẽ thanh đầu xanh dưới thanh trạng thái (KitHeader); ở đây chừa các mép còn lại.
+            contentWindowInsets = WindowInsets.screenEdges,
             bottomBar = {
                 if (showBottomBar) BottomNavigationBar(navController = navController)
             }
