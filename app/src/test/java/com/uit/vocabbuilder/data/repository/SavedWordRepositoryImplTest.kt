@@ -352,4 +352,59 @@ class SavedWordRepositoryImplTest {
         assertNull(repo.findSaved("cat"))
         assertEquals(1, logger.errors.size)
     }
+
+    @Test
+    fun review_remembered_movesUpABoxAndSchedulesTheNextReview() = runTest {
+        clock.time = 1_000L
+        repo.save(detail("cat", meaning("noun", "an animal")))
+
+        assertTrue(repo.review(" Cat ", remembered = true))
+
+        val row = db.wordDao().getByWord("cat")!!
+        assertTrue(row.isKnown)
+        assertEquals(1, row.reviewBox)
+        assertEquals(1_000L + 24 * 60 * 60 * 1000L, row.dueAt)
+    }
+
+    @Test
+    fun review_forgotten_resetsTheBoxAndRetriesSoon() = runTest {
+        clock.time = 1_000L
+        repo.save(detail("cat", meaning("noun", "an animal")))
+        repo.review("cat", remembered = true)
+        repo.review("cat", remembered = true)
+
+        assertTrue(repo.review("cat", remembered = false))
+
+        val row = db.wordDao().getByWord("cat")!!
+        assertFalse(row.isKnown)
+        assertEquals(0, row.reviewBox)
+        assertEquals(1_000L + 10 * 60 * 1000L, row.dueAt)
+    }
+
+    @Test
+    fun review_ofUnsavedWord_isFalse() = runTest {
+        assertFalse(repo.review("ghost", remembered = true))
+        assertTrue(logger.errors.isEmpty())
+    }
+
+    @Test
+    fun dueWords_onlyReturnsWordsWhoseTimeHasCome_oldestFirst() = runTest {
+        clock.time = 1_000L
+        repo.save(detail("new", meaning("noun", "a new word")))
+        repo.save(detail("later", meaning("noun", "reviewed")))
+        repo.save(detail("soon", meaning("noun", "failed")))
+        repo.review("later", remembered = true)
+        repo.review("soon", remembered = false)
+
+        assertEquals(listOf("new"), repo.dueWords(10).map { it.text })
+        assertEquals(1, repo.dueCount().first())
+
+        clock.time = 1_000L + 11 * 60 * 1000L
+        assertEquals(listOf("new", "soon"), repo.dueWords(10).map { it.text })
+        assertEquals(listOf("new"), repo.dueWords(1).map { it.text })
+
+        clock.time = 1_000L + 2 * 24 * 60 * 60 * 1000L
+        assertEquals(setOf("new", "soon", "later"), repo.dueWords(10).map { it.text }.toSet())
+        assertTrue(repo.dueWords(0).isEmpty())
+    }
 }

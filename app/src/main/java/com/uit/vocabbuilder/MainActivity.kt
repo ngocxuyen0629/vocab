@@ -1,8 +1,11 @@
 package com.uit.vocabbuilder
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -16,6 +19,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.uit.vocabbuilder.reminder.NotificationPermission
+import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.QuizRepository
+import com.uit.vocabbuilder.domain.repository.SavedWordRepository
+import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
+import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
 import com.uit.vocabbuilder.ui.common.GradientBackground
@@ -37,6 +49,15 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     if (showWelcome == null) showWelcome = welcome.shouldShow(app.savedWordRepository)
                 }
+                // Xin quyền thông báo (Android 13+) một lần, sau khi qua màn Chào mừng.
+                val askNotifications =
+                    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                LaunchedEffect(showWelcome) {
+                    if (showWelcome == false && NotificationPermission.shouldAsk(this@MainActivity)) {
+                        NotificationPermission.markAsked(this@MainActivity)
+                        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
                 // Tab mở ngay sau màn Chào mừng; null = tab mặc định (Tra từ).
                 var startTab by rememberSaveable { mutableStateOf<String?>(null) }
                 when (showWelcome) {
@@ -52,15 +73,41 @@ class MainActivity : ComponentActivity() {
                             showWelcome = false
                         },
                     )
-                    false -> MainContent(app, startTab, onStartTabOpened = { startTab = null })
+                    false -> MainContent(
+                        dictionaryRepository = { app.dictionaryRepository },
+                        translationRepository = { app.translationRepository },
+                        savedWordRepository = app.savedWordRepository,
+                        searchHistoryRepository = app.searchHistoryRepository,
+                        suggestionRepository = app.suggestionRepository,
+                        studyStreak = app.studyStreak,
+                        quizRepository = app.quizRepository,
+                        speaker = app.tts,
+                        startTab = startTab,
+                        onStartTabOpened = { startTab = null },
+                    )
                 }
             }
         }
     }
 }
 
+/**
+ * Khung chính sau màn Chào mừng: các tab, thanh điều hướng dưới và các màn con. Nhận repository qua
+ * tham số để test end-to-end (`MainFlowTest`) dựng đúng khung này với DB trong bộ nhớ và từ điển giả.
+ */
 @Composable
-private fun MainContent(app: VocabApp, startTab: String?, onStartTabOpened: () -> Unit) {
+internal fun MainContent(
+    dictionaryRepository: () -> DictionaryRepository,
+    translationRepository: () -> TranslationRepository,
+    savedWordRepository: SavedWordRepository,
+    searchHistoryRepository: SearchHistoryRepository,
+    suggestionRepository: WordSuggestionRepository,
+    studyStreak: StudyStreak,
+    quizRepository: QuizRepository,
+    speaker: Speaker,
+    startTab: String? = null,
+    onStartTabOpened: () -> Unit = {},
+) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
         // "Tiếp tục học" ở màn Chào mừng: mở thẳng tab Sổ từ.
@@ -81,12 +128,14 @@ private fun MainContent(app: VocabApp, startTab: String?, onStartTabOpened: () -
         ) { innerPadding ->
             AppNavigation(
                 navController = navController,
-                dictionaryRepository = { app.dictionaryRepository },
-                translationRepository = { app.translationRepository },
-                savedWordRepository = app.savedWordRepository,
-                searchHistoryRepository = app.searchHistoryRepository,
-                quizRepository = app.quizRepository,
-                tts = app.tts,
+                dictionaryRepository = dictionaryRepository,
+                translationRepository = translationRepository,
+                savedWordRepository = savedWordRepository,
+                searchHistoryRepository = searchHistoryRepository,
+                suggestionRepository = suggestionRepository,
+                studyStreak = studyStreak,
+                quizRepository = quizRepository,
+                speaker = speaker,
                 modifier = Modifier.padding(innerPadding)
             )
         }

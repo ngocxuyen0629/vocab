@@ -10,12 +10,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.TranslationRepository
-import com.uit.vocabbuilder.tts.TtsManager
+import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.common.factory
 import com.uit.vocabbuilder.ui.detail.WordDetailScreen
 import com.uit.vocabbuilder.ui.detail.WordDetailViewModel
@@ -40,8 +42,10 @@ fun AppNavigation(
     translationRepository: () -> TranslationRepository,
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
+    suggestionRepository: WordSuggestionRepository,
+    studyStreak: StudyStreak,
     quizRepository: QuizRepository,
-    tts: TtsManager,
+    speaker: Speaker,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -51,7 +55,7 @@ fun AppNavigation(
     ) {
         composable(Screen.Search.route) { entry ->
             SearchScreen(
-                vm = viewModel(factory = factory { SearchViewModel(searchHistoryRepository) }),
+                vm = viewModel(factory = factory { SearchViewModel(searchHistoryRepository, suggestionRepository, studyStreak) }),
                 onOpenWord = { word ->
                     if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
                 },
@@ -68,7 +72,7 @@ fun AppNavigation(
                         text, dictionaryRepository(), savedWordRepository, searchHistoryRepository, translationRepository(),
                     )
                 }),
-                speaker = tts,
+                speaker = speaker,
                 onBack = { if (entry.isResumed()) navController.popBackStack() },
             )
         }
@@ -79,7 +83,7 @@ fun AppNavigation(
             }
             SavedScreen(
                 vm = viewModel(factory = factory { SavedWordsViewModel(savedWordRepository) }),
-                speaker = tts,
+                speaker = speaker,
                 onOpenWord = { word -> if (entry.isResumed()) navController.navigate(Routes.wordDetail(word)) },
                 onStudyFlashcard = { goTo(Screen.Flashcard.route) },
                 onStudyQuiz = { goTo(Screen.Quiz.route) },
@@ -88,15 +92,15 @@ fun AppNavigation(
         }
         composable(Screen.Flashcard.route) { entry ->
             FlashcardScreen(
-                vm = viewModel(factory = factory { FlashcardViewModel(savedWordRepository) }),
-                speaker = tts,
+                vm = viewModel(factory = factory { FlashcardViewModel(savedWordRepository, studyStreak) }),
+                speaker = speaker,
                 onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
             )
         }
         composable(Screen.Quiz.route) { entry ->
             QuizScreen(
-                vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository) }),
-                speaker = tts,
+                vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository, streak = studyStreak) }),
+                speaker = speaker,
                 onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
             )
         }

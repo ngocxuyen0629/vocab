@@ -56,6 +56,21 @@ interface SavedWordRepository {
     suspend fun studyWords(filter: WordFilter = WordFilter.ALL, limit: Int = 20): List<Word>
 
     /**
+     * Tối đa [limit] từ đã đến hạn ôn tập, hạn cũ nhất trước (từ mới lưu đến hạn ngay).
+     * Là ảnh chụp một lần như [studyWords].
+     */
+    suspend fun dueWords(limit: Int = 20): List<Word>
+
+    /** Số từ đang đến hạn ôn, tính theo thời điểm gọi hàm; tự cập nhật khi sổ từ đổi. */
+    fun dueCount(): Flow<Int>
+
+    /**
+     * Ghi kết quả một lần ôn: đặt "đã biết" = [remembered], chuyển hộp ôn tập và hạn ôn kế tiếp
+     * theo [com.uit.vocabbuilder.domain.model.ReviewSchedule]. false nếu từ chưa được lưu hoặc lỗi DB.
+     */
+    suspend fun review(text: String, remembered: Boolean): Boolean
+
+    /**
      * Tối đa [count] định nghĩa ngẫu nhiên của các từ **khác** [text], không trùng nhau và không trùng
      * định nghĩa của [text]: dùng làm đáp án sai cho câu trắc nghiệm. Có thể ít hơn [count] nếu sổ từ ít.
      */

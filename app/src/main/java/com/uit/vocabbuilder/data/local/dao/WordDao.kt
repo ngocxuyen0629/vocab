@@ -65,6 +65,17 @@ interface WordDao {
     @Query("UPDATE saved_words SET isKnown = :known WHERE word = :word")
     suspend fun setKnown(word: String, known: Boolean): Int
 
+    /** Từ đã đến hạn ôn ([dueAt] <= [now]), hạn cũ nhất trước, cùng hạn thì ngẫu nhiên. */
+    @Query("SELECT * FROM saved_words WHERE dueAt <= :now ORDER BY dueAt ASC, RANDOM() LIMIT :limit")
+    suspend fun due(now: Long, limit: Int): List<SavedWord>
+
+    @Query("SELECT COUNT(*) FROM saved_words WHERE dueAt <= :now")
+    fun observeDueCount(now: Long): Flow<Int>
+
+    /** Ghi kết quả một lần ôn. Trả về số dòng đã cập nhật (0 nếu từ chưa được lưu). */
+    @Query("UPDATE saved_words SET isKnown = :known, reviewBox = :box, dueAt = :dueAt WHERE word = :word")
+    suspend fun updateReview(word: String, known: Boolean, box: Int, dueAt: Long): Int
+
     /** Ngẫu nhiên tối đa [limit] từ, cùng ý nghĩa [favoriteOnly]/[known] như [search]. */
     @Query(
         "SELECT * FROM saved_words " +

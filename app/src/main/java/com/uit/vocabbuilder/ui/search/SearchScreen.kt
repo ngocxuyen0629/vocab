@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -31,6 +34,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.model.SearchRecord
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.SoftCard
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 private val SUGGESTIONS = listOf("hello", "serendipity", "resilient", "ubiquitous")
@@ -60,9 +65,17 @@ private val SUGGESTIONS = listOf("hello", "serendipity", "resilient", "ubiquitou
 @Composable
 fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
     val history by vm.history.collectAsStateWithLifecycle()
+    val suggestions by vm.suggestions.collectAsStateWithLifecycle()
+    val highlights by vm.highlights.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
+
+    // Sang ngày mới hoặc vừa học xong ở tab khác thì làm mới từ của ngày và chuỗi ngày.
+    LifecycleResumeEffect(Unit) {
+        vm.refresh()
+        onPauseOrDispose { }
+    }
 
     SearchScreenContent(
         query = query,
@@ -70,6 +83,7 @@ fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
         onQueryChange = {
             query = it
             error = null
+            vm.onQueryChange(it)
         },
         onSearch = { raw ->
             when (val result = validateQuery(raw)) {
@@ -81,6 +95,9 @@ fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
                 QueryValidation.Invalid -> error = R.string.search_error_invalid
             }
         },
+        suggestions = suggestions,
+        highlights = highlights,
+        onOpenWordOfDay = { onOpenWord(highlights.wordOfDay) },
         history = history,
         // Từ trong lịch sử là WordDetail.text do từ điển trả về, mở thẳng không cần kiểm tra lại.
         onOpenHistory = { text ->
@@ -99,6 +116,9 @@ fun SearchScreenContent(
     errorRes: Int?,
     onQueryChange: (String) -> Unit,
     onSearch: (String) -> Unit,
+    suggestions: List<String> = emptyList(),
+    highlights: HomeHighlights? = null,
+    onOpenWordOfDay: () -> Unit = {},
     history: List<SearchRecord> = emptyList(),
     onOpenHistory: (String) -> Unit = {},
     onDeleteHistory: (String) -> Unit = {},
@@ -143,9 +163,17 @@ fun SearchScreenContent(
             keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (query.isNotBlank() && suggestions.isNotEmpty()) {
+            AutocompleteList(suggestions, onPick = onSearch)
+        }
         Spacer(Modifier.height(8.dp))
         Button(onClick = { onSearch(query) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.search_action))
+        }
+
+        if (highlights != null) {
+            Spacer(Modifier.height(24.dp))
+            HighlightsRow(highlights, onOpenWordOfDay)
         }
 
         Spacer(Modifier.height(32.dp))
@@ -181,6 +209,67 @@ fun SearchScreenContent(
                 TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.dialog_cancel)) }
             },
         )
+    }
+}
+
+/** Từ của ngày (bấm để tra) và chuỗi ngày học liên tiếp. */
+@Composable
+private fun HighlightsRow(highlights: HomeHighlights, onOpenWordOfDay: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+        SoftCard(modifier = Modifier.weight(1.4f).fillMaxHeight(), onClick = onOpenWordOfDay) {
+            Text(
+                stringResource(R.string.home_word_of_day),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                highlights.wordOfDay,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        SoftCard(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Text(
+                stringResource(R.string.home_streak),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                if (highlights.streakDays > 0) {
+                    stringResource(R.string.home_streak_days, highlights.streakDays)
+                } else {
+                    stringResource(R.string.home_streak_none)
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+}
+
+/** Gợi ý từ khi đang gõ (Datamuse); bấm một dòng để tra luôn từ đó. */
+@Composable
+private fun AutocompleteList(suggestions: List<String>, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        suggestions.forEach { word ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(word) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(word, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
