@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
@@ -284,7 +285,7 @@ private fun SaveRow(
             // Bấm lần nữa để bỏ lưu.
             Row(
                 Modifier
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(50))
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .clickable(enabled = !saving, role = Role.Button, onClick = onToggleSave)
@@ -317,7 +318,7 @@ private fun SaveRow(
             text = label,
             onClick = onToggleSave,
             enabled = !saving && detail.meanings.isNotEmpty(),
-            height = 44.dp,
+            height = 48.dp,
             icon = AppIcons.BookmarkBorder,
         )
     }
@@ -336,7 +337,7 @@ private fun MeaningCard(meaning: Meaning) {
                         .background(MaterialTheme.colorScheme.primary, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("${i + 1}", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.fillMaxWidth()) {

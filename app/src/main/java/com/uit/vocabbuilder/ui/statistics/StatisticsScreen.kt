@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +27,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.LoadingState
+import com.uit.vocabbuilder.ui.common.MessageState
+import com.uit.vocabbuilder.ui.common.PillButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
@@ -71,7 +74,10 @@ fun StatisticsScreenContent(
     onClearHistory: () -> Unit,
 ) {
     if (state.loading) {
-        Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+        Column(Modifier.fillMaxSize()) {
+            KitHeader(title = stringResource(R.string.stats_title))
+            LoadingState()
+        }
         return
     }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -225,8 +231,13 @@ fun QuizSessionScreen(vm: QuizSessionViewModel, onBack: () -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (val s = state) {
-                SessionDetailState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                SessionDetailState.Missing -> Text(stringResource(R.string.stats_session_missing), Modifier.align(Alignment.Center))
+                SessionDetailState.Loading -> LoadingState()
+                SessionDetailState.Missing -> MessageState(
+                    icon = AppIcons.BarChart,
+                    title = stringResource(R.string.stats_session_missing),
+                    body = stringResource(R.string.stats_session_missing_body),
+                    modifier = Modifier.fillMaxSize(),
+                ) { PillButton(stringResource(R.string.detail_back), onClick = onBack, height = 48.dp) }
                 is SessionDetailState.Loaded -> LazyColumn(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

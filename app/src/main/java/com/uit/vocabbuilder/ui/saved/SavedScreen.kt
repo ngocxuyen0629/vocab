@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -86,6 +85,7 @@ import com.uit.vocabbuilder.ui.common.CircleIconButton
 import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.LoadingState
 import com.uit.vocabbuilder.ui.common.MessageState
 import com.uit.vocabbuilder.ui.common.Pill
 import com.uit.vocabbuilder.ui.common.SoftCard
@@ -203,7 +203,7 @@ fun SavedScreenContent(
 
             Box(Modifier.fillMaxSize()) {
                 when (val list = state.list) {
-                    SavedListState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    SavedListState.Loading -> LoadingState()
                     SavedListState.NoWords -> MessageState(
                         icon = AppIcons.BookmarkBorder,
                         title = stringResource(R.string.saved_empty_title),
@@ -335,9 +335,10 @@ private fun FilterRow(selected: WordFilter, counts: WordCounts, onFilterChange: 
 @Composable
 private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
-    val textColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    val textColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
+            .minimumInteractiveComponentSize()
             .height(38.dp)
             .clip(shape)
             .then(
@@ -358,7 +359,7 @@ private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: ()
         Text(
             "$count",
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
