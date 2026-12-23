@@ -113,10 +113,10 @@ class MainFlowTest {
         waitForText("Thẻ 1 / 2")
         rule.onNodeWithContentDescription("Phát âm", substring = true).tap()
         flipCard()
-        rule.onNodeWithText("Đã biết").tap()
+        rule.onNodeWithText("Đã biết", ignoreCase = true).tap()
         waitForText("Thẻ 2 / 2")
         flipCard()
-        rule.onNodeWithText("Đã biết").tap()
+        rule.onNodeWithText("Đã biết", ignoreCase = true).tap()
         waitForText("Xong lượt học!")
         waitForText("Đã biết 2 từ, còn 0 từ chưa nhớ.")
         assertEquals(1, spoken.size)
@@ -126,11 +126,11 @@ class MainFlowTest {
         waitForText("Câu 1 / 2")
         answer(correct = true)
         waitForText("Chính xác!")
-        rule.onNodeWithText("Câu tiếp").tap()
+        rule.onNodeWithText("Câu tiếp", ignoreCase = true).tap()
         waitForText("Câu 2 / 2")
         answer(correct = false)
         waitForText("Chưa đúng, đáp án đúng được tô xanh.")
-        rule.onNodeWithText("Xem kết quả").tap()
+        rule.onNodeWithText("Xem kết quả", ignoreCase = true).tap()
         waitForText("1 / 2")
         waitForText("Các câu sai")
 
@@ -161,7 +161,7 @@ class MainFlowTest {
         waitForText("Không có kết nối mạng")
 
         dictionary.offline = false
-        rule.onNodeWithText("Thử lại").tap()
+        rule.onNodeWithText("Thử lại", ignoreCase = true).tap()
         waitForText(APPLE)
         waitForText("Lưu từ")
     }
@@ -171,7 +171,7 @@ class MainFlowTest {
         search("qwerty")
         waitForText("Không tìm thấy “qwerty”")
 
-        rule.onNodeWithText("Tra từ khác").tap()
+        rule.onNodeWithText("Tra từ khác", ignoreCase = true).tap()
         waitForText("Tra từ điển")
     }
 
@@ -182,7 +182,7 @@ class MainFlowTest {
 
         tab("Thẻ lật").tap()
         waitForText("Chưa có từ để học")
-        rule.onNodeWithText("Tra từ ngay").tap()
+        rule.onNodeWithText("Tra từ ngay", ignoreCase = true).tap()
         waitForText("Tra từ điển")
     }
 
@@ -200,7 +200,7 @@ class MainFlowTest {
     private fun searchAndSave(word: String) {
         search(word)
         waitForText(dictionary.definitionOf(word))
-        rule.onNodeWithText("Lưu từ").tap()
+        rule.onNodeWithText("Lưu từ", ignoreCase = true).tap()
         waitForText("Đã lưu vào sổ")
         rule.onNodeWithContentDescription("Quay lại").tap()
         waitForText("Tra từ điển")
@@ -209,7 +209,7 @@ class MainFlowTest {
     /** Chạm vào thẻ để lật; trước khi lật thì chưa được đánh dấu. */
     private fun flipCard() {
         val word = WORDS.keys.first { exists(it) }
-        rule.onNodeWithText("Đã biết").assertIsNotEnabled()
+        rule.onNodeWithText("Đã biết", ignoreCase = true).assertIsNotEnabled()
         rule.onNode(hasText(word) and hasClickAction()).tap()
         waitForText(WORDS.getValue(word))
     }
@@ -218,7 +218,7 @@ class MainFlowTest {
     private fun answer(correct: Boolean) {
         val word = WORDS.keys.first { exists("Nghĩa của “$it” là gì?") }
         val option = if (correct) WORDS.getValue(word) else WORDS.filterKeys { it != word }.values.first()
-        rule.onNodeWithText(option).tap()
+        rule.onNodeWithText(option, ignoreCase = true).tap()
     }
 
     /** Tab ở thanh điều hướng dưới (nút trong màn có thể trùng chữ, nên lọc theo vai trò Tab). */
@@ -233,7 +233,8 @@ class MainFlowTest {
     private fun SemanticsNodeInteraction.tap() = assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
 
     private fun exists(text: String, substring: Boolean = false) =
-        rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+        // Tiêu đề trên thanh đầu in hoa, nên so không phân biệt hoa / thường.
+        rule.onAllNodes(hasText(text, substring = substring, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty()
 
     /** Room và ViewModel chạy bất đồng bộ, nên chờ chữ xuất hiện thay vì kiểm tra ngay. */
     private fun waitForText(text: String, substring: Boolean = false) {

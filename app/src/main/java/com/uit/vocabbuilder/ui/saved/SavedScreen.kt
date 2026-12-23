@@ -2,6 +2,7 @@ package com.uit.vocabbuilder.ui.saved
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -82,18 +82,18 @@ import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.CircleIconButton
-import com.uit.vocabbuilder.ui.common.GradientBackground
-import com.uit.vocabbuilder.ui.common.GradientButton
+import com.uit.vocabbuilder.ui.common.AppBackground
+import com.uit.vocabbuilder.ui.common.PillButton
+import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.LoadingState
 import com.uit.vocabbuilder.ui.common.MessageState
 import com.uit.vocabbuilder.ui.common.Pill
 import com.uit.vocabbuilder.ui.common.SoftCard
 import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.common.softShadow
-import com.uit.vocabbuilder.ui.theme.BrandGradient
 import com.uit.vocabbuilder.ui.theme.PhoneticStyle
-import com.uit.vocabbuilder.ui.theme.Pink
+import com.uit.vocabbuilder.ui.theme.Heart
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
-import com.uit.vocabbuilder.ui.theme.WarmGradient
 
 @Composable
 fun SavedScreen(
@@ -185,23 +185,16 @@ fun SavedScreenContent(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+        KitHeader(
+            title = stringResource(R.string.saved_title),
+            subtitle = stringResource(R.string.saved_count, state.counts.total),
+        )
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 20.dp)
         ) {
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.saved_title), style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.width(10.dp))
-                Pill(
-                    stringResource(R.string.saved_count, state.counts.total),
-                    container = MaterialTheme.colorScheme.surface,
-                    content = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
             SearchField(state.query, onQueryChange)
             FilterRow(state.filter, state.counts, onFilterChange)
             if (StudyRules.canFlashcard(state.counts)) {
@@ -210,14 +203,14 @@ fun SavedScreenContent(
 
             Box(Modifier.fillMaxSize()) {
                 when (val list = state.list) {
-                    SavedListState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    SavedListState.Loading -> LoadingState()
                     SavedListState.NoWords -> MessageState(
                         icon = AppIcons.BookmarkBorder,
                         title = stringResource(R.string.saved_empty_title),
                         body = stringResource(R.string.saved_empty_body),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        GradientButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp)
+                        PillButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp)
                     }
                     SavedListState.NoMatches -> MessageState(
                         icon = Icons.Default.Search,
@@ -229,7 +222,7 @@ fun SavedScreenContent(
                         },
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        GradientButton(stringResource(R.string.saved_clear_filters), onClick = onClearFilters, height = 48.dp)
+                        PillButton(stringResource(R.string.saved_clear_filters), onClick = onClearFilters, height = 48.dp)
                     }
                     is SavedListState.Content -> LazyColumn(
                         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
@@ -250,6 +243,7 @@ fun SavedScreenContent(
                     }
                 }
             }
+        }
         }
     }
 
@@ -337,17 +331,24 @@ private fun FilterRow(selected: WordFilter, counts: WordCounts, onFilterChange: 
     }
 }
 
-/** Chip lọc: đang chọn thì nền gradient chữ trắng, còn lại nền trắng; số đếm nhạt hơn tên. */
+/** Chip lọc: đang chọn thì nền màu chính chữ trắng, còn lại nền trắng có viền; số đếm nhạt hơn tên. */
 @Composable
 private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
-    val textColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    val textColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
+            .minimumInteractiveComponentSize()
             .height(38.dp)
             .clip(shape)
             .then(
-                if (selected) Modifier.background(BrandGradient) else Modifier.background(MaterialTheme.colorScheme.surface)
+                if (selected) {
+                    Modifier.background(MaterialTheme.colorScheme.primary)
+                } else {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                }
             )
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp),
@@ -358,7 +359,7 @@ private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: ()
         Text(
             "$count",
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -407,7 +408,7 @@ private fun WordCard(
                         if (word.isFavorite) R.string.favorite_remove else R.string.favorite_add,
                         word.text,
                     ),
-                    tint = if (word.isFavorite) Pink else MaterialTheme.colorScheme.outline,
+                    tint = if (word.isFavorite) Heart else MaterialTheme.colorScheme.outline,
                 )
             }
         }
@@ -521,18 +522,18 @@ private fun StudyBar(counts: WordCounts, onStudyFlashcard: () -> Unit, onStudyQu
     val canQuiz = StudyRules.canQuiz(counts)
     Column(Modifier.padding(bottom = 8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GradientButton(
+            PillButton(
                 text = stringResource(R.string.saved_study_flashcard),
                 onClick = onStudyFlashcard,
                 icon = AppIcons.Layers,
                 height = 48.dp,
                 modifier = Modifier.weight(1f),
             )
-            GradientButton(
+            PillButton(
                 text = stringResource(R.string.saved_study_quiz),
                 onClick = onStudyQuiz,
                 enabled = canQuiz,
-                brush = WarmGradient,
+                outlined = true,
                 icon = AppIcons.CheckBox,
                 height = 48.dp,
                 modifier = Modifier.weight(1f),
@@ -557,7 +558,7 @@ private val previewWords = listOf(
 @Composable
 private fun PreviewContent(state: SavedUiState) {
     VocabBuilderTheme {
-        GradientBackground {
+        AppBackground {
             SavedScreenContent(
                 state = state,
                 onQueryChange = {}, onFilterChange = {}, onClearFilters = {}, onSpeak = {},

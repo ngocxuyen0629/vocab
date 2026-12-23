@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,6 +37,10 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.LoadingState
+import com.uit.vocabbuilder.ui.common.MessageState
+import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
@@ -67,14 +70,18 @@ fun QuizScreenContent(
     onSpeak: (String) -> Unit,
     onSearchWords: () -> Unit,
 ) {
+    Column(Modifier.fillMaxSize()) {
+    KitHeader(title = stringResource(R.string.nav_quiz))
     Box(
         Modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
         when (state) {
-            QuizState.Loading, QuizState.Saving -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            is QuizState.NotEnough -> Centered(
+            QuizState.Loading, QuizState.Saving -> LoadingState()
+            is QuizState.NotEnough -> MessageState(
+                icon = AppIcons.CheckBox,
+                modifier = Modifier.fillMaxSize(),
                 title = stringResource(R.string.quiz_not_enough_title),
                 // Đủ số từ mà vẫn không ra được câu: các từ đều cùng nghĩa nên không có đáp án sai.
                 body = if (state.wordCount >= StudyRules.QUIZ_MIN_WORDS) {
@@ -82,10 +89,11 @@ fun QuizScreenContent(
                 } else {
                     stringResource(R.string.saved_study_quiz_min, StudyRules.QUIZ_MIN_WORDS)
                 },
-            ) { Button(onClick = onSearchWords) { Text(stringResource(R.string.saved_empty_action)) } }
+            ) { PillButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp) }
             is QuizState.Playing -> Playing(state, onPick, onNext, onSpeak)
             is QuizState.Finished -> Finished(state, onRestart)
         }
+    }
     }
 }
 
@@ -122,9 +130,9 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
             val colors = when {
                 !answered -> ButtonDefaults.outlinedButtonColors()
                 option == q.correct -> ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    disabledContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    disabledContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 option == state.picked -> ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -137,6 +145,7 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
                 onClick = { onPick(option) },
                 enabled = !answered,
                 colors = colors,
+                shape = MaterialTheme.shapes.small,
                 contentPadding = PaddingValues(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(option, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth()) }
@@ -144,7 +153,7 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
         if (answered) {
             Text(
                 stringResource(if (state.picked == q.correct) R.string.quiz_correct else R.string.quiz_wrong),
-                color = if (state.picked == q.correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = if (state.picked == q.correct) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.titleMedium,
             )
             Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
@@ -186,21 +195,6 @@ private fun WrongAnswer(answer: QuizAnswerInput) {
             Text(stringResource(R.string.quiz_your_answer, answer.chosenAnswer), color = MaterialTheme.colorScheme.error)
             Text(stringResource(R.string.quiz_correct_answer, answer.correctAnswer), color = MaterialTheme.colorScheme.primary)
         }
-    }
-}
-
-@Composable
-private fun Centered(title: String, body: String, action: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(24.dp))
-        action()
     }
 }
 
