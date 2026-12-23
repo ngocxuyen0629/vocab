@@ -4,6 +4,12 @@ package com.uit.vocabbuilder.domain.model
 sealed interface TranslationResult {
     data class Found(val text: String) : TranslationResult
 
-    /** Mất mạng, hết hạn ngạch hoặc không có bản dịch; UI cho thử lại. */
+    /** Mất mạng hoặc hết hạn ngạch; UI cho thử lại. */
     data object Unavailable : TranslationResult
+
+    /**
+     * API trả lời được nhưng không có nghĩa tiếng Việt đáng tin: từ mượn (radio, video) được trả lại
+     * y nguyên, hoặc chỉ có mẩu câu không liên quan. Thử lại cũng ra như cũ nên UI ẩn dòng dịch.
+     */
+    data object NoTranslation : TranslationResult
 }

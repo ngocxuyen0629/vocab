@@ -312,6 +312,14 @@ class WordDetailViewModelTest {
     }
 
     @Test
+    fun `word without a reliable translation hides the line and does not offer a retry`() = runTest(dispatcher) {
+        val vm = WordDetailViewModel("radio", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository { TranslationResult.NoTranslation })
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(TranslationState.None, vm.state.value.translation)
+    }
+
+    @Test
     fun `lookup error does not request a translation`() = runTest(dispatcher) {
         val translator = FakeTranslationRepository()
         val vm = WordDetailViewModel("asdf", FakeDictionary { LookupResult.Failed(LookupError.NotFound) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), translator)

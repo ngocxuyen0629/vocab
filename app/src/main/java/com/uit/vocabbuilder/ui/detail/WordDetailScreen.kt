@@ -314,12 +314,19 @@ private fun TranslationLine(translation: TranslationState, onRetry: () -> Unit) 
             color = onGradient,
             modifier = Modifier.padding(top = 8.dp),
         )
-        is TranslationState.Found -> Text(
-            stringResource(R.string.detail_vietnamese, translation.text),
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        is TranslationState.Found -> Column(Modifier.padding(top = 8.dp)) {
+            Text(
+                stringResource(R.string.detail_vietnamese, translation.text),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            Text(
+                stringResource(R.string.detail_translation_auto),
+                style = MaterialTheme.typography.bodySmall,
+                color = onGradient,
+            )
+        }
+        TranslationState.None -> Unit
         TranslationState.Unavailable -> Text(
             stringResource(R.string.detail_translation_failed),
             style = MaterialTheme.typography.bodyMedium,

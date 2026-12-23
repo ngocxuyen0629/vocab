@@ -45,6 +45,7 @@
     <string name="detail_no_definitions">Từ này chưa có định nghĩa nào.</string>
     <string name="detail_translating">Đang dịch sang tiếng Việt…</string>
     <string name="detail_vietnamese">Nghĩa tiếng Việt: %1$s</string>
+    <string name="detail_translation_auto">Dịch tự động, chỉ để tham khảo</string>
     <string name="detail_translation_failed">Chưa dịch được sang tiếng Việt · Thử lại</string>
     <string name="detail_retry">Thử lại</string>
     <string name="detail_search_other">Tra từ khác</string>

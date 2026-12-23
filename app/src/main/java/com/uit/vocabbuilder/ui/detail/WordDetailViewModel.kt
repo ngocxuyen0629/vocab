@@ -34,6 +34,9 @@ sealed interface TranslationState {
     data object Loading : TranslationState
     data class Found(val text: String) : TranslationState
     data object Unavailable : TranslationState
+
+    /** Không có nghĩa tiếng Việt đáng tin (từ mượn, kết quả lạc đề): ẩn dòng dịch, không cho thử lại. */
+    data object None : TranslationState
 }
 
 /** Thông báo một lần (snackbar) sau khi bấm Lưu / Bỏ lưu / Yêu thích. */
@@ -120,6 +123,7 @@ class WordDetailViewModel(
             val translation = when (val r = translator.toVietnamese(word)) {
                 is TranslationResult.Found -> TranslationState.Found(r.text)
                 TranslationResult.Unavailable -> TranslationState.Unavailable
+                TranslationResult.NoTranslation -> TranslationState.None
             }
             content.update { it.copy(translation = translation) }
         }
