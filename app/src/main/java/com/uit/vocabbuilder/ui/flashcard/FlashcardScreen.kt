@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -51,6 +50,10 @@ import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.LoadingState
+import com.uit.vocabbuilder.ui.common.MessageState
+import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 @Composable
@@ -96,8 +99,9 @@ fun FlashcardScreenContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
+        topBar = { KitHeader(title = stringResource(R.string.nav_flashcard)) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        // Trong suốt để thấy nền gradient của app.
+        // Trong suốt để thấy nền của app.
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
@@ -108,8 +112,10 @@ fun FlashcardScreenContent(
                 .padding(16.dp)
         ) {
             when (state) {
-                FlashcardState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                is FlashcardState.Empty -> CenteredMessage(
+                FlashcardState.Loading -> LoadingState()
+                is FlashcardState.Empty -> MessageState(
+                    icon = AppIcons.Layers,
+                    modifier = Modifier.fillMaxSize(),
                     title = stringResource(
                         if (state.filter == WordFilter.LEARNING) R.string.flashcard_no_learning_title
                         else R.string.flashcard_empty_title,
@@ -120,13 +126,15 @@ fun FlashcardScreenContent(
                     ),
                 ) {
                     if (state.filter == WordFilter.LEARNING) {
-                        Button(onClick = { onRestart(WordFilter.ALL) }) { Text(stringResource(R.string.flashcard_restart)) }
+                        PillButton(stringResource(R.string.flashcard_restart), onClick = { onRestart(WordFilter.ALL) }, height = 48.dp)
                     } else {
-                        Button(onClick = onSearchWords) { Text(stringResource(R.string.saved_empty_action)) }
+                        PillButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp)
                     }
                 }
                 is FlashcardState.Studying -> Studying(state, onFlip, onMark, onSpeak)
-                is FlashcardState.Finished -> CenteredMessage(
+                is FlashcardState.Finished -> MessageState(
+                    icon = Icons.Default.Star,
+                    modifier = Modifier.fillMaxSize(),
                     title = stringResource(R.string.flashcard_done_title),
                     body = stringResource(R.string.flashcard_done_body, state.known, state.learning),
                 ) {
@@ -242,26 +250,6 @@ private fun Studying(
                 Text(stringResource(R.string.saved_known))
             }
         }
-    }
-}
-
-@Composable
-private fun CenteredMessage(title: String, body: String, action: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        action()
     }
 }
 

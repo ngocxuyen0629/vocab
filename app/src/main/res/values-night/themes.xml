@@ -1,5 +1,5 @@
 <resources>
-    <!-- Bản tối: nền cửa sổ và thanh hệ thống tối, không chớp tím nhạt lúc khởi động. -->
+    <!-- Bản tối: nền cửa sổ và thanh hệ thống tối, không chớp nền sáng lúc khởi động. -->
     <style name="Theme.VocabBuilder" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>

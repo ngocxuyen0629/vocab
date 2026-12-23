@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#F1EAFF</color>
-    <!-- Nền cửa sổ trước khi Compose vẽ (khớp đầu gradient nền), tránh chớp trắng. -->
-    <color name="window_background">#F1EAFF</color>
+    <color name="ic_launcher_background">#1690D6</color>
+    <!-- Nền cửa sổ trước khi Compose vẽ (khớp LightBackground), tránh chớp trắng. -->
+    <color name="window_background">#F7F9FB</color>
     <!-- Widget Từ của ngày -->
     <color name="widget_bg">#FFFFFF</color>
     <color name="widget_text">#1D2733</color>
