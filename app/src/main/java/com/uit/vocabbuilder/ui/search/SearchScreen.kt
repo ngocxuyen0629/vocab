@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +54,9 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.model.SearchRecord
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.SoftCard
+import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.PillButton
+import com.uit.vocabbuilder.ui.common.SectionLabel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 private val SUGGESTIONS = listOf("hello", "serendipity", "resilient", "ubiquitous")
@@ -126,19 +129,15 @@ fun SearchScreenContent(
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
+    Column(Modifier.fillMaxSize()) {
+    KitHeader(title = stringResource(R.string.search_title), subtitle = stringResource(R.string.search_subtitle))
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp)
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
     ) {
-        Text(stringResource(R.string.search_title), style = MaterialTheme.typography.headlineMedium)
-        Text(
-            stringResource(R.string.search_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(24.dp))
 
         OutlinedTextField(
             value = query,
@@ -167,9 +166,7 @@ fun SearchScreenContent(
             AutocompleteList(suggestions, onPick = onSearch)
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { onSearch(query) }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.search_action))
-        }
+        PillButton(stringResource(R.string.search_action), onClick = { onSearch(query) }, modifier = Modifier.fillMaxWidth())
 
         if (highlights != null) {
             Spacer(Modifier.height(24.dp))
@@ -182,16 +179,13 @@ fun SearchScreenContent(
             Spacer(Modifier.height(24.dp))
         }
         // Gợi ý luôn hiện (kể cả khi đã có lịch sử) để người dùng vẫn có từ mới để bấm thử.
-        Text(
-            stringResource(R.string.search_suggestions),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        SectionLabel(stringResource(R.string.search_suggestions))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SUGGESTIONS.forEach { word ->
-                SuggestionChip(onClick = { onSearch(word) }, label = { Text(word) })
+                SuggestionChip(onClick = { onSearch(word) }, label = { Text(word) }, shape = RoundedCornerShape(50))
             }
         }
+    }
     }
 
     if (confirmClear) {
@@ -283,12 +277,7 @@ private fun HistorySection(
     // Lấy "bây giờ" một lần mỗi khi danh sách đổi; đủ cho nhãn kiểu "5 phút trước".
     val now = remember(history) { System.currentTimeMillis() }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.history_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
+        SectionLabel(stringResource(R.string.history_title), Modifier.weight(1f))
         TextButton(onClick = onClearAll) { Text(stringResource(R.string.history_clear)) }
     }
     // Danh sách ngắn (tối đa SearchViewModel.HISTORY_LIMIT) trong Column cuộn được, nên không cần LazyColumn.

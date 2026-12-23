@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Khớp đầu gradient nền tối (DarkBackground trong Color.kt). -->
-    <color name="window_background">#1A1533</color>
+    <!-- Khớp nền tối (InkDark trong Color.kt). -->
+    <color name="window_background">#0F1720</color>
 </resources>

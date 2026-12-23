@@ -28,7 +28,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import com.uit.vocabbuilder.ui.common.KitHeader
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,12 +76,13 @@ fun StatisticsScreenContent(
     }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
+    Column(Modifier.fillMaxSize()) {
+    KitHeader(title = stringResource(R.string.stats_title))
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineMedium) }
         item { NotebookCard(state.counts, state.knownRatio) }
         item { QuizCard(state.stats) }
 
@@ -103,6 +107,7 @@ fun StatisticsScreenContent(
             }
             items(state.sessions, key = { it.id }) { SessionRow(it) { onOpenSession(it.id) } }
         }
+    }
     }
 
     if (confirmClear) {
@@ -209,15 +214,14 @@ fun QuizSessionScreen(vm: QuizSessionViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.stats_session_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.detail_back))
-                    }
-                },
+            KitHeader(
+                title = stringResource(R.string.stats_session_title),
+                onBack = onBack,
+                backDescription = stringResource(R.string.detail_back),
             )
         },
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (val s = state) {

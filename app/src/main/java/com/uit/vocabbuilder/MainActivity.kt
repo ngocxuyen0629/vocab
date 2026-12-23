@@ -6,7 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -29,7 +33,7 @@ import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
-import com.uit.vocabbuilder.ui.common.GradientBackground
+import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
 import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
@@ -60,7 +64,7 @@ class MainActivity : ComponentActivity() {
                 // Tab mở ngay sau màn Chào mừng; null = tab mặc định (Tra từ).
                 var startTab by rememberSaveable { mutableStateOf<String?>(null) }
                 when (showWelcome) {
-                    null -> GradientBackground(Modifier.fillMaxSize()) {}
+                    null -> AppBackground(Modifier.fillMaxSize()) {}
                     true -> WelcomeScreen(
                         onStart = {
                             welcome.markDone()
@@ -115,10 +119,12 @@ internal fun MainContent(
     // Chỉ hiện bottom bar ở các tab chính; màn con (Chi tiết từ) có nút quay lại riêng.
     val route = backStackEntry?.destination?.route
     val showBottomBar = route == null || Screen.entries.any { it.route == route }
-    GradientBackground(Modifier.fillMaxSize()) {
+    AppBackground(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            // Mỗi màn tự vẽ thanh đầu xanh dưới thanh trạng thái (KitHeader); chỉ chừa chỗ thanh điều hướng.
+            contentWindowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
             bottomBar = {
                 if (showBottomBar) BottomNavigationBar(navController = navController)
             }

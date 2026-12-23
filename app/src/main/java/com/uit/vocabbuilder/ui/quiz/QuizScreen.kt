@@ -38,6 +38,7 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.StudyRules
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
@@ -67,6 +68,8 @@ fun QuizScreenContent(
     onSpeak: (String) -> Unit,
     onSearchWords: () -> Unit,
 ) {
+    Column(Modifier.fillMaxSize()) {
+    KitHeader(title = stringResource(R.string.nav_quiz))
     Box(
         Modifier
             .fillMaxSize()
@@ -86,6 +89,7 @@ fun QuizScreenContent(
             is QuizState.Playing -> Playing(state, onPick, onNext, onSpeak)
             is QuizState.Finished -> Finished(state, onRestart)
         }
+    }
     }
 }
 
@@ -122,9 +126,9 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
             val colors = when {
                 !answered -> ButtonDefaults.outlinedButtonColors()
                 option == q.correct -> ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    disabledContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    disabledContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    disabledContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 option == state.picked -> ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -137,6 +141,7 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
                 onClick = { onPick(option) },
                 enabled = !answered,
                 colors = colors,
+                shape = MaterialTheme.shapes.small,
                 contentPadding = PaddingValues(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(option, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth()) }
@@ -144,7 +149,7 @@ private fun Playing(state: QuizState.Playing, onPick: (String) -> Unit, onNext: 
         if (answered) {
             Text(
                 stringResource(if (state.picked == q.correct) R.string.quiz_correct else R.string.quiz_wrong),
-                color = if (state.picked == q.correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = if (state.picked == q.correct) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.titleMedium,
             )
             Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
