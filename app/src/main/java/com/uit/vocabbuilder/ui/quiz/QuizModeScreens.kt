@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.SpeechStatus
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.KitHeader
@@ -113,19 +113,25 @@ private val QuizMode.icon: ImageVector
 
 /**
  * Khung chung của các màn làm bài: thanh đầu có nút quay lại. Đang làm dở ([inProgress]) thì hỏi lại trước
- * khi thoát, vì bài chưa xong không được lưu.
+ * khi thoát, vì bài chưa xong không được lưu. [content] nhận hành động thoát (cũng hỏi lại như nút quay lại).
  */
 @Composable
-internal fun QuizFrame(title: String, inProgress: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun QuizFrame(
+    title: String,
+    inProgress: Boolean,
+    onBack: () -> Unit,
+    content: @Composable (exit: () -> Unit) -> Unit,
+) {
     var confirmExit by rememberSaveable { mutableStateOf(false) }
+    val exit = { if (inProgress) confirmExit = true else onBack() }
     BackHandler(enabled = inProgress) { confirmExit = true }
     Column(Modifier.fillMaxSize()) {
         KitHeader(
             title = title,
-            onBack = { if (inProgress) confirmExit = true else onBack() },
+            onBack = exit,
             backDescription = stringResource(R.string.detail_back),
         )
-        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { content() }
+        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp)) { content(exit) }
     }
     if (confirmExit) {
         AlertDialog(
@@ -163,34 +169,52 @@ fun TypingQuizScreen(
     onSearchWords: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val speech by speaker.status.collectAsStateWithLifecycle()
     val playing = state as? TypingQuizState.Playing
     if (mode == QuizMode.LISTENING && playing != null) {
-        // Đọc một lần khi sang câu mới; xoay máy giữa câu thì không đọc lại.
+        // Đọc một lần khi sang câu mới; xoay máy giữa câu thì không đọc lại. Đọc lỗi thì đọc lại khi máy sẵn sàng.
         var spokenIndex by rememberSaveable(playing.questions) { mutableStateOf(-1) }
-        LaunchedEffect(playing.index, playing.questions) {
-            if (spokenIndex != playing.index) {
+        LaunchedEffect(playing.index, playing.questions, speech) {
+            if (speech == SpeechStatus.UNAVAILABLE) {
+                spokenIndex = -1
+            } else if (speech == SpeechStatus.READY && playing.answer == null && spokenIndex != playing.index) {
                 spokenIndex = playing.index
                 speaker.speak(playing.question.word)
             }
         }
     }
-    TypingQuizContent(mode, state, vm::submit, vm::skip, vm::next, vm::start, speaker::speak, onBack, onSearchWords)
+    TypingQuizContent(
+        mode = mode,
+        state = state,
+        // Chỉ chế độ nghe mới phụ thuộc vào giọng đọc.
+        speech = if (mode == QuizMode.LISTENING) speech else SpeechStatus.READY,
+        onSubmit = vm::submit,
+        onSkip = vm::skip,
+        onNext = vm::next,
+        onRestart = vm::start,
+        onSpeak = speaker::speak,
+        onRecheckSpeech = speaker::recheck,
+        onBack = onBack,
+        onSearchWords = onSearchWords,
+    )
 }
 
 @Composable
 fun TypingQuizContent(
     mode: QuizMode,
     state: TypingQuizState,
+    speech: SpeechStatus,
     onSubmit: (String) -> Unit,
     onSkip: () -> Unit,
     onNext: () -> Unit,
     onRestart: () -> Unit,
     onSpeak: (String) -> Unit,
+    onRecheckSpeech: () -> Unit,
     onBack: () -> Unit,
     onSearchWords: () -> Unit,
 ) {
     val inProgress = state is TypingQuizState.Playing && state.answers.isNotEmpty()
-    QuizFrame(stringResource(mode.titleRes), inProgress, onBack) {
+    QuizFrame(stringResource(mode.titleRes), inProgress, onBack) { exit ->
         when (state) {
             TypingQuizState.Loading, TypingQuizState.Saving -> LoadingState()
             TypingQuizState.NotEnough -> NotEnough(
@@ -198,8 +222,30 @@ fun TypingQuizContent(
                 stringResource(if (mode == QuizMode.FILL_BLANK) R.string.quiz_fill_not_enough else R.string.quiz_typing_not_enough),
                 onSearchWords,
             )
-            is TypingQuizState.Playing -> TypingPlaying(state, onSubmit, onSkip, onNext, onSpeak)
+            is TypingQuizState.Playing -> when {
+                // Đã trả lời thì vẫn cho xem kết quả câu đó.
+                speech == SpeechStatus.READY || state.answer != null ->
+                    TypingPlaying(state, onSubmit, onSkip, onNext, onSpeak)
+                speech == SpeechStatus.CHECKING -> LoadingState()
+                else -> NoVoice(onRecheckSpeech, exit)
+            }
             is TypingQuizState.Done -> Finished(state.result, onRestart)
+        }
+    }
+}
+
+/** Máy không đọc được tiếng Anh: không cho làm tiếp, vì đoán mò sẽ làm sai lệch thống kê. */
+@Composable
+private fun NoVoice(onRetry: () -> Unit, onExit: () -> Unit) {
+    MessageState(
+        icon = AppIcons.VolumeUp,
+        title = stringResource(R.string.quiz_no_voice_title),
+        body = stringResource(R.string.quiz_no_voice_body),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PillButton(stringResource(R.string.detail_retry), onClick = onRetry, height = 48.dp)
+            TextButton(onClick = onExit) { Text(stringResource(R.string.detail_back)) }
         }
     }
 }
@@ -215,50 +261,51 @@ private fun TypingPlaying(
     val q = state.question
     val answered = state.answer != null
     var text by rememberSaveable(state.index, state.questions) { mutableStateOf("") }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            stringResource(R.string.quiz_progress, state.index + 1, state.questions.size),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        LinearProgressIndicator(progress = { (state.index + 1f) / state.questions.size }, modifier = Modifier.fillMaxWidth())
-        if (q.sentence != null) {
-            Text(q.sentence, style = MaterialTheme.typography.titleLarge)
-        } else {
-            PillButton(
-                stringResource(R.string.quiz_listen_again),
-                onClick = { onSpeak(q.word) },
-                outlined = true,
-                icon = AppIcons.VolumeUp,
+    // Nút nằm ngoài vùng cuộn để luôn thấy được khi bàn phím đang mở.
+    Column(Modifier.fillMaxSize().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(R.string.quiz_progress, state.index + 1, state.questions.size),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            LinearProgressIndicator(progress = { (state.index + 1f) / state.questions.size }, modifier = Modifier.fillMaxWidth())
+            if (q.sentence != null) {
+                Text(q.sentence, style = MaterialTheme.typography.titleLarge)
+            } else {
+                PillButton(
+                    stringResource(R.string.quiz_listen_again),
+                    onClick = { onSpeak(q.word) },
+                    outlined = true,
+                    icon = AppIcons.VolumeUp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Text(
+                stringResource(R.string.quiz_hint, q.hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.quiz_type_word)) },
+                readOnly = answered,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    // Bàn phím không được tự sửa / gợi ý đúng từ đang hỏi.
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { onSubmit(text) }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Text(
-            stringResource(R.string.quiz_hint, q.hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { Text(stringResource(R.string.quiz_type_word)) },
-            readOnly = answered,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                // Bàn phím không được tự sửa / gợi ý đúng từ đang hỏi.
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { onSubmit(text) }),
-            modifier = Modifier.fillMaxWidth(),
-        )
         if (!answered) {
             PillButton(
                 stringResource(R.string.quiz_check),
@@ -424,7 +471,8 @@ private fun FillBlankPreview() = VocabBuilderTheme {
     TypingQuizContent(
         QuizMode.FILL_BLANK,
         TypingQuizState.Playing(listOf(q, q), answer = QuizAnswerInput("resilient", "resilent", "resilient")),
-        {}, {}, {}, {}, {}, {}, {},
+        SpeechStatus.READY,
+        {}, {}, {}, {}, {}, {}, {}, {},
     )
 }
 

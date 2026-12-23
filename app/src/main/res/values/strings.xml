@@ -190,6 +190,8 @@
     <string name="quiz_check">Kiểm tra</string>
     <string name="quiz_skip">Không biết</string>
     <string name="quiz_listen_again">Nghe lại</string>
+    <string name="quiz_no_voice_title">Máy chưa đọc được tiếng Anh</string>
+    <string name="quiz_no_voice_body">Cài giọng tiếng Anh trong Cài đặt của máy, mục Chuyển văn bản thành giọng nói, rồi bấm Thử lại. Bạn cũng có thể quay lại và chọn chế độ khác.</string>
     <string name="quiz_typing_not_enough_title">Chưa có từ để làm bài</string>
     <string name="quiz_fill_not_enough">Chế độ này cần từ có câu ví dụ chứa chính từ đó. Hãy lưu thêm từ, hoặc sửa từ trong sổ để thêm ví dụ.</string>
     <string name="quiz_typing_not_enough">Lưu vài từ vào sổ rồi quay lại đây để làm bài.</string>

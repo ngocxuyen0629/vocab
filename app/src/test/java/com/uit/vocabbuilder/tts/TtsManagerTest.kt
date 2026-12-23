@@ -1,5 +1,6 @@
 package com.uit.vocabbuilder.tts
 
+import com.uit.vocabbuilder.domain.SpeechStatus
 import com.uit.vocabbuilder.domain.settings.Accent
 import com.uit.vocabbuilder.domain.settings.AppSettings
 import android.speech.tts.TextToSpeech
@@ -106,6 +107,46 @@ class TtsManagerTest {
         manager.shutdown()
         manager.speak("hello")
         assertNull(shadow.lastSpokenText)
+    }
+
+    @Test
+    fun statusFollowsTheEngine() {
+        assertEquals(SpeechStatus.CHECKING, manager.status.value)
+        init(TextToSpeech.SUCCESS)
+        assertEquals(SpeechStatus.READY, manager.status.value)
+    }
+
+    @Test
+    fun missingEnglishVoice_isUnavailableUntilRecheckFindsIt() {
+        shadow.onInitListener.onInit(TextToSpeech.SUCCESS)
+        assertEquals(SpeechStatus.UNAVAILABLE, manager.status.value)
+        manager.recheck()
+        assertEquals(SpeechStatus.UNAVAILABLE, manager.status.value)
+
+        ShadowTextToSpeech.addLanguageAvailability(Locale.US)
+        manager.recheck()
+        assertEquals(SpeechStatus.READY, manager.status.value)
+    }
+
+    @Test
+    fun recheckCreatesANewEngineWhenInitFailed() {
+        init(TextToSpeech.ERROR)
+        assertEquals(SpeechStatus.UNAVAILABLE, manager.status.value)
+        manager.recheck()
+        assertEquals(SpeechStatus.CHECKING, manager.status.value)
+
+        shadow = shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+        init(TextToSpeech.SUCCESS)
+        assertEquals(SpeechStatus.READY, manager.status.value)
+        manager.speak("hello")
+        assertEquals("hello", shadow.lastSpokenText)
+    }
+
+    @Test
+    fun failedUtteranceMakesSpeechUnavailable() {
+        init(TextToSpeech.SUCCESS)
+        shadow.utteranceProgressListener.onError("hello", TextToSpeech.ERROR_NOT_INSTALLED_YET)
+        assertEquals(SpeechStatus.UNAVAILABLE, manager.status.value)
     }
 
     @Test
