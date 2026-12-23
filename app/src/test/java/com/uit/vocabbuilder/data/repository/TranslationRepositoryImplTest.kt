@@ -191,6 +191,21 @@ class TranslationRepositoryImplTest {
     }
 
     @Test
+    fun echoedWordWithStrayPunctuation_isNotAMeaning_andAccentsAreComparedByContent() = runTest {
+        val api = FakeApi {
+            withMatches(
+                "sách",
+                match("book", "sách", score = 1.0),
+                match("book", "ghi chép", score = 0.99),
+                // "Sách" viết bằng chữ a + dấu rời (NFD): vẫn là nghĩa trùng với "sách".
+                match("book", "Sa\u0301ch", score = 0.98),
+                match("book", "} Book;", score = 0.97),
+            )
+        }
+        assertEquals(TranslationResult.Found("sách; ghi chép"), repo(api).toVietnamese("book"))
+    }
+
+    @Test
     fun cancellation_isNotSwallowed() = runTest {
         try {
             repo(FakeApi { throw CancellationException("stop") }).toVietnamese("hello")

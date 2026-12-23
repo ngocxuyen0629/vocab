@@ -6,6 +6,7 @@ import com.uit.vocabbuilder.data.remote.dto.TranslationDto
 import com.uit.vocabbuilder.data.remote.dto.TranslationMatchDto
 import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.repository.TranslationRepository
+import java.text.Normalizer
 
 class TranslationRepositoryImpl(
     private val api: TranslationApi,
@@ -44,7 +45,8 @@ class TranslationRepositoryImpl(
         val candidates = dto.matches.orEmpty()
             .filter { it.segment.sameWord(key) }
             .mapNotNull { m -> clean(m.translation)?.let { it to m } }
-            .filter { (text, _) -> !text.equals(key, ignoreCase = true) }
+            // Chỉ so phần chữ: "} Book;", "Karaoke?" vẫn là chính từ đang tra, không phải bản dịch.
+            .filter { (text, _) -> letters(text) != letters(key) }
         val ranked = candidates.sortedWith(
             compareByDescending<Pair<String, TranslationMatchDto>> { it.second.quality.number() }
                 .thenByDescending { it.second.match.number() }
@@ -56,7 +58,7 @@ class TranslationRepositoryImpl(
             val meanings = ranked
                 .filter { it.second.quality.number() >= floor }
                 .map { it.first }
-                .distinctBy { it.lowercase() }
+                .distinctBy { letters(it) }
                 .take(MAX_MEANINGS)
             return TranslationResult.Found(meanings.joinToString("; "))
         }
@@ -64,7 +66,7 @@ class TranslationRepositoryImpl(
         // Không có `matches` (định dạng cũ) thì dùng bản dịch chính nếu nó sạch.
         if (dto.matches.isNullOrEmpty()) {
             val text = clean(dto.responseData?.translatedText)
-            if (text != null && !text.equals(key, ignoreCase = true)) return TranslationResult.Found(text)
+            if (text != null && letters(text) != letters(key)) return TranslationResult.Found(text)
         }
         return TranslationResult.NoTranslation
     }
@@ -72,14 +74,19 @@ class TranslationRepositoryImpl(
     /** Giải mã HTML, bỏ thẻ; null nếu còn rác (rỗng, không có chữ, dấu hiệu lỗi của hệ thống dịch). */
     private fun clean(raw: String?): String? {
         // Bỏ dấu câu ở hai đầu: "Karaoke?" vẫn là từ gốc chứ không phải bản dịch.
-        val text = decodeHtml(raw.orEmpty()).replace(Regex("<[^>]*>"), "").trim().trim { it in EDGE_PUNCTUATION || it.isWhitespace() }
+        val text = Normalizer.normalize(decodeHtml(raw.orEmpty()), Normalizer.Form.NFC).replace(Regex("<[^>]*>"), "").trim().trim { it in EDGE_PUNCTUATION || it.isWhitespace() }
         if (text.none { it.isLetter() }) return null
         if (text.startsWith("[object ", ignoreCase = true)) return null
         return text
     }
 
     /** Đúng từ đang tra, không kèm dấu câu hay chữ khác ("Serendipity." là câu thoại phim, không phải nghĩa của từ). */
-    private fun String?.sameWord(key: String) = this != null && trim().equals(key, ignoreCase = true)
+    private fun String?.sameWord(key: String) =
+        this != null && Normalizer.normalize(trim(), Normalizer.Form.NFC).equals(key, ignoreCase = true)
+
+    /** Chữ và số viết thường, dạng NFC, bỏ mọi ký tự khác: để so "Sách" với "sách" dù khác cách mã hóa dấu. */
+    private fun letters(s: String) =
+        Normalizer.normalize(s, Normalizer.Form.NFC).filter { it.isLetterOrDigit() }.lowercase()
 
     private fun JsonElement?.number(): Double =
         this?.let { runCatching { it.asString.trim().toDouble() }.getOrNull() } ?: 0.0

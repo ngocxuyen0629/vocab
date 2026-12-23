@@ -241,8 +241,7 @@ private fun WordContent(
     }
 }
 
-/** Thẻ gradient: từ, phiên âm, nghĩa tiếng Việt và nút phát âm. */
-/** Thẻ trắng viền mảnh: từ, phiên âm và nút phát âm màu chính. */
+/** Thẻ trắng viền mảnh: từ, phiên âm, nghĩa tiếng Việt và nút phát âm màu chính. */
 @Composable
 private fun WordHero(
     detail: WordDetail,
@@ -287,31 +286,32 @@ private fun WordHero(
 /** Nghĩa tiếng Việt của từ; lỗi hoặc hết hạn ngạch thì cho thử lại, không ảnh hưởng phần còn lại. */
 @Composable
 private fun TranslationLine(translation: TranslationState, onRetry: () -> Unit) {
-    val onGradient = Color.White.copy(alpha = 0.92f)
+    // Thẻ nền surface (trắng ở giao diện sáng): dùng màu của theme, không dùng chữ trắng của thẻ gradient cũ.
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when (translation) {
         TranslationState.Loading -> Text(
             stringResource(R.string.detail_translating),
             style = MaterialTheme.typography.bodyMedium,
-            color = onGradient,
+            color = muted,
             modifier = Modifier.padding(top = 8.dp),
         )
         is TranslationState.Found -> Column(Modifier.padding(top = 8.dp)) {
             Text(
                 stringResource(R.string.detail_vietnamese, translation.text),
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(R.string.detail_translation_auto),
                 style = MaterialTheme.typography.bodySmall,
-                color = onGradient,
+                color = muted,
             )
         }
         TranslationState.None -> Unit
         TranslationState.Unavailable -> Text(
             stringResource(R.string.detail_translation_failed),
             style = MaterialTheme.typography.bodyMedium,
-            color = onGradient,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .padding(top = 4.dp)
                 .heightIn(min = 48.dp)
