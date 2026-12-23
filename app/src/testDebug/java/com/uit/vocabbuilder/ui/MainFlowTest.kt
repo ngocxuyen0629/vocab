@@ -1,5 +1,8 @@
 package com.uit.vocabbuilder.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -66,6 +69,9 @@ class MainFlowTest {
     private val dictionary = FakeDictionary()
     private val spoken = mutableListOf<String>()
 
+    /** Từ widget yêu cầu mở; MainContent đặt lại về null sau khi mở. */
+    private var openWord by mutableStateOf<String?>(null)
+
     @Before
     fun setUp() {
         db = inMemoryDb()
@@ -82,6 +88,8 @@ class MainFlowTest {
                     studyStreak = StudyStreak.None,
                     quizRepository = QuizRepositoryImpl(db.quizDao()),
                     speaker = { spoken += it },
+                    openWord = openWord,
+                    onWordOpened = { openWord = null },
                 )
             }
         }
@@ -90,6 +98,13 @@ class MainFlowTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun widgetWordOpensItsDetailScreen() {
+        rule.runOnIdle { openWord = "apple" }
+        waitForText(APPLE)
+        assertEquals(null, openWord)
     }
 
     @Test

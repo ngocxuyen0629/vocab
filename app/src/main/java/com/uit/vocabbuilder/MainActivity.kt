@@ -1,6 +1,7 @@
 package com.uit.vocabbuilder
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +31,7 @@ import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
 import com.uit.vocabbuilder.ui.common.GradientBackground
+import com.uit.vocabbuilder.ui.navigation.Routes
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
 import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
@@ -37,8 +39,13 @@ import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 class MainActivity : ComponentActivity() {
+    /** Từ cần mở ở màn Chi tiết (từ widget); null sau khi đã mở. */
+    private var openWord by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Chỉ đọc khi mở mới: xoay màn hình thì activity dựng lại với cùng intent và không được mở lại từ cũ.
+        if (savedInstanceState == null) openWord = wordFrom(intent)
         val app = application as VocabApp
         val welcome = WelcomePrefs(this)
         setContent {
@@ -82,10 +89,27 @@ class MainActivity : ComponentActivity() {
                         speaker = app.tts,
                         startTab = startTab,
                         onStartTabOpened = { startTab = null },
+                        openWord = openWord,
+                        onWordOpened = { openWord = null },
                     )
                 }
             }
         }
+    }
+
+    /** Activity đang chạy (singleTop) mà widget được bấm tiếp: mở từ mới. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        wordFrom(intent)?.let { openWord = it }
+    }
+
+    private fun wordFrom(intent: Intent?): String? =
+        intent?.getStringExtra(EXTRA_WORD)?.trim()?.takeIf { it.isNotEmpty() }
+
+    companion object {
+        /** Intent extra: từ cần tra ngay khi mở app (widget Từ của ngày). */
+        const val EXTRA_WORD = "com.uit.vocabbuilder.extra.WORD"
     }
 }
 
@@ -104,12 +128,21 @@ internal fun MainContent(
     speaker: Speaker,
     startTab: String? = null,
     onStartTabOpened: () -> Unit = {},
+    openWord: String? = null,
+    onWordOpened: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
         // "Tiếp tục học" ở màn Chào mừng: mở thẳng tab Sổ từ.
         startTab?.let { navController.navigateToTab(it) }
         onStartTabOpened()
+    }
+    LaunchedEffect(openWord) {
+        // Widget Từ của ngày: tra thẳng từ đó.
+        openWord?.let {
+            navController.navigate(Routes.wordDetail(it))
+            onWordOpened()
+        }
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     // Chỉ hiện bottom bar ở các tab chính; màn con (Chi tiết từ) có nút quay lại riêng.
