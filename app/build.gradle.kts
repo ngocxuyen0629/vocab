@@ -72,4 +72,5 @@ dependencies {
     // Test UI end-to-end chạy trên Robolectric, không cần emulator.
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.work.testing)
 }

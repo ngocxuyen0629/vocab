@@ -16,31 +16,39 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.uit.vocabbuilder.reminder.NotificationPermission
 import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.reminder.NotificationPermission
+import com.uit.vocabbuilder.reminder.ReminderScheduler
+import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
 import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.Routes
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import com.uit.vocabbuilder.ui.theme.isDark
 import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
 import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
-import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 class MainActivity : ComponentActivity() {
     /** Từ cần mở ở màn Chi tiết (từ widget); null sau khi đã mở. */
@@ -53,7 +61,13 @@ class MainActivity : ComponentActivity() {
         val app = application as VocabApp
         val welcome = WelcomePrefs(this)
         setContent {
-            VocabBuilderTheme {
+            val settings by app.settingsRepository.settings.collectAsStateWithLifecycle()
+            val dark = settings.theme.isDark()
+            SideEffect {
+                // Nút điều hướng của hệ thống phải đọc được trên thanh tab trắng / tối của app.
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !dark
+            }
+            VocabBuilderTheme(darkTheme = dark) {
                 // null = đang kiểm tra (prefs + sổ từ, chạy nền); chỉ vẽ nền trong lúc chờ.
                 var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
                 LaunchedEffect(Unit) {
@@ -63,7 +77,9 @@ class MainActivity : ComponentActivity() {
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 LaunchedEffect(showWelcome) {
-                    if (showWelcome == false && NotificationPermission.shouldAsk(this@MainActivity)) {
+                    if (showWelcome == false && settings.reminderEnabled &&
+                        NotificationPermission.shouldAsk(this@MainActivity)
+                    ) {
                         NotificationPermission.markAsked(this@MainActivity)
                         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
@@ -91,6 +107,8 @@ class MainActivity : ComponentActivity() {
                         studyStreak = app.studyStreak,
                         quizRepository = app.quizRepository,
                         speaker = app.tts,
+                        settingsRepository = app.settingsRepository,
+                        onReminderChanged = { ReminderScheduler.reschedule(app, it) },
                         startTab = startTab,
                         onStartTabOpened = { startTab = null },
                         openWord = openWord,
@@ -130,6 +148,8 @@ internal fun MainContent(
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
     speaker: Speaker,
+    settingsRepository: SettingsRepository,
+    onReminderChanged: (AppSettings) -> Unit,
     startTab: String? = null,
     onStartTabOpened: () -> Unit = {},
     openWord: String? = null,
@@ -171,6 +191,8 @@ internal fun MainContent(
                 studyStreak = studyStreak,
                 quizRepository = quizRepository,
                 speaker = speaker,
+                settingsRepository = settingsRepository,
+                onReminderChanged = onReminderChanged,
                 modifier = Modifier.padding(innerPadding)
             )
         }

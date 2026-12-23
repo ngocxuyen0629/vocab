@@ -16,6 +16,9 @@ object Routes {
     const val QUIZ = "quiz"
     const val STATISTICS = "statistics"
 
+    /** Màn con, mở từ nút bánh răng ở Tra từ; không phải tab. */
+    const val SETTINGS = "settings"
+
     const val WORD_ARG = "text"
     const val WORD_DETAIL = "word/{$WORD_ARG}"
 

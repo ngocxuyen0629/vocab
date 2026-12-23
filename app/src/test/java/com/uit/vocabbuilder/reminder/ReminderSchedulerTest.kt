@@ -35,6 +35,12 @@ class ReminderSchedulerTest {
     }
 
     @Test
+    fun minutesAreCounted() {
+        val now = 12 * hour + 5 * Days.DAY_MS
+        assertEquals(30 * 60_000L, ReminderScheduler.initialDelayMs(now, hour = 12, minute = 30, offsetMs = 0))
+    }
+
+    @Test
     fun delayIsAlwaysWithinOneDay() {
         (0..47).forEach { half ->
             val delay = delayAt(half / 2.0)
