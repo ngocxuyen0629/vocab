@@ -38,7 +38,7 @@ dượt trước thì xóa dữ liệu app rồi nạp lại, hoặc đổi từ
 - [ ] Từ không tồn tại (`qwertyx`): báo "Không tìm thấy"
 - [ ] Mất mạng: báo lỗi mạng; từ đã lưu vẫn mở được ở màn Chi tiết
 - [ ] Phát âm nghe được ở Chi tiết, Sổ từ, Thẻ lật, Trắc nghiệm
-- [ ] Trắc nghiệm: đủ 4 chế độ; bàn phím không che ô gõ; đang làm dở bấm quay lại thì app hỏi trước khi thoát
+- [ ] Trắc nghiệm: đủ 4 chế độ; bàn phím không che ô gõ và nút **Kiểm tra** / **Không biết** (thử cả Android 14 và 15); máy chưa có giọng tiếng Anh thì Nghe và gõ báo rõ; đang làm dở bấm quay lại thì app hỏi trước khi thoát
 - [ ] Cài đặt: đổi giọng / tốc độ rồi Nghe thử; đổi sáng / tối; đổi giờ nhắc sang vài phút sau thì có thông báo; tắt thì không
 - [ ] Android 13+: bật themed icons, icon app đổi màu theo hình nền
 - [ ] Xoay màn hình giữa chừng (đang gõ, đang lật thẻ, đang làm trắc nghiệm): không mất trạng thái

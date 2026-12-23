@@ -34,6 +34,8 @@ import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
 import com.uit.vocabbuilder.domain.model.DeckResult
+import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.SpeechStatus
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
@@ -43,6 +45,7 @@ import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -71,6 +74,16 @@ class MainFlowTest {
     private lateinit var db: AppDatabase
     private val dictionary = FakeDictionary()
     private val spoken = mutableListOf<String>()
+    private val speech = MutableStateFlow(SpeechStatus.READY)
+    private val speaker = object : Speaker {
+        override val status = speech
+        override fun speak(text: String) {
+            spoken += text
+        }
+        override fun recheck() {
+            speech.value = SpeechStatus.READY
+        }
+    }
     private val settings = FakeSettingsRepository()
     private val rescheduled = mutableListOf<AppSettings>()
 
@@ -92,7 +105,7 @@ class MainFlowTest {
                     deckRepository = DeckRepositoryImpl(db.deckDao()),
                     backupRepository = BackupRepositoryImpl(db.backupDao()),
                     progressRepository = ProgressRepositoryImpl(db.progressDao()),
-                    speaker = { spoken += it },
+                    speaker = speaker,
                     settingsRepository = settings,
                     onReminderChanged = { rescheduled += it },
                 )
@@ -252,6 +265,38 @@ class MainFlowTest {
         waitForText("2 / 2")
 
         runBlocking { assertEquals(2, db.quizDao().observeSessions().first().size) }
+    }
+
+    @Test
+    fun listeningWithoutEnglishVoice_explainsInsteadOfStayingSilent() {
+        searchAndSave("apple")
+        searchAndSave("cat")
+        speech.value = SpeechStatus.UNAVAILABLE
+        tab("Trắc nghiệm").tap()
+        openMode("Nghe và gõ")
+        waitForText("Máy chưa đọc được tiếng Anh")
+        assertEquals(emptyList<String>(), spoken)
+        rule.onNodeWithText("Quay lại").tap()
+
+        // Cài giọng xong bấm Thử lại thì làm bài được và từ được đọc.
+        openMode("Nghe và gõ")
+        waitForText("Máy chưa đọc được tiếng Anh")
+        rule.onNodeWithText("Thử lại", ignoreCase = true).tap()
+        waitForText("Câu 1 / 2")
+        assertEquals(1, spoken.size)
+
+        // Giọng hỏng giữa bài: câu chưa trả lời bị chặn, không tính sai; thoát thì hỏi lại.
+        rule.onNode(hasSetTextAction()).performTextInput(spoken.last())
+        rule.onNodeWithText("Kiểm tra", ignoreCase = true).tap()
+        waitForText("Chính xác!")
+        speech.value = SpeechStatus.UNAVAILABLE
+        rule.onNodeWithText("Câu tiếp", ignoreCase = true).tap()
+        waitForText("Máy chưa đọc được tiếng Anh")
+        rule.onNodeWithText("Quay lại").tap()
+        waitForText("Thoát bài đang làm?")
+        rule.onNodeWithText("Thoát").tap()
+        waitForText("Chọn chế độ")
+        runBlocking { assertEquals(0, db.quizDao().observeSessions().first().size) }
     }
 
     // ---- Thao tác ----
