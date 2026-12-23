@@ -1,13 +1,12 @@
 package com.uit.vocabbuilder
 
-import com.uit.vocabbuilder.data.repository.PrefsSettingsRepository
-import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
 import com.uit.vocabbuilder.data.remote.api.SuggestionApi
 import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.PrefsSettingsRepository
 import com.uit.vocabbuilder.data.repository.PrefsStudyStreak
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
@@ -19,6 +18,7 @@ import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.reminder.ReminderScheduler
 import com.uit.vocabbuilder.tts.TtsManager

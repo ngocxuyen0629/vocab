@@ -1,11 +1,11 @@
 package com.uit.vocabbuilder.tts
 
-import com.uit.vocabbuilder.domain.settings.Accent
-import com.uit.vocabbuilder.domain.settings.AppSettings
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.settings.Accent
+import com.uit.vocabbuilder.domain.settings.AppSettings
 import java.util.Locale
 
 /**
@@ -27,7 +27,7 @@ class TtsManager(
     private var state = State.INITIALIZING
     private var pending: String? = null
 
-    /** Giọng trong cài đặt đã được áp dụng cho engine; null là chưa đặt được. */
+    /** Giọng đang dùng, chỉ khi đúng giọng đã chọn; null là đang đọc bằng giọng thay thế hoặc chưa đặt được. */
     private var accent: Accent? = null
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         onInit(status)
@@ -77,12 +77,13 @@ class TtsManager(
     /** Đặt giọng theo cài đặt, thiếu thì dùng giọng Mỹ. false nếu máy không đọc được tiếng Anh. Gọi trong [lock]. */
     private fun applyAccent(): Boolean {
         val wanted = settings().accent
-        val ok = setLocale(wanted.locale) || (wanted != Accent.US && setLocale(Locale.US))
-        accent = if (ok) wanted else null
-        return ok
+        val result = tts.setLanguage(wanted.locale)
+        // LANG_AVAILABLE là chỉ có tiếng Anh nói chung, chưa có đúng giọng vùng. Khi đó (và khi dùng tạm giọng Mỹ)
+        // để accent là null, nên lần đọc sau thử lại: cài thêm giọng là dùng được ngay, không cần mở lại app.
+        accent = if (result >= TextToSpeech.LANG_COUNTRY_AVAILABLE) wanted else null
+        return result >= TextToSpeech.LANG_AVAILABLE ||
+            (wanted != Accent.US && tts.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE)
     }
-
-    private fun setLocale(locale: Locale) = tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
 
     private fun play(text: String) {
         tts.setSpeechRate(settings().speed.rate)
