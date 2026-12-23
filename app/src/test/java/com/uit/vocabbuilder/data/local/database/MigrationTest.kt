@@ -6,7 +6,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.uit.vocabbuilder.data.local.entity.SearchHistoryEntity
 import com.uit.vocabbuilder.data.local.entity.WordCacheEntity
+import com.uit.vocabbuilder.data.repository.DeckRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
+import com.uit.vocabbuilder.domain.model.DeckResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -182,7 +184,50 @@ class MigrationTest {
         }
     }
 
+    /** DB đúng schema v5 (app/schemas/.../5.json) mở bằng Room v6: thêm bộ từ, dữ liệu cũ giữ nguyên. */
+    @Test
+    fun migrate5To6_addsDecksAndKeepsData() = runTest {
+        context.deleteDatabase(name)
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+            V5_SCHEMA.forEach(db::execSQL)
+            db.execSQL(
+                "INSERT INTO saved_words (word, definition, isFavorite, isKnown, reviewBox, dueAt, createdAt) " +
+                    "VALUES ('apple', 'a fruit', 1, 1, 3, 500, 100)",
+            )
+            db.execSQL("INSERT INTO quiz_sessions (startedAt, finishedAt, totalQuestions, correctCount) VALUES (10, 20, 4, 3)")
+            db.version = 5
+        }
+
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(*Migrations.ALL)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val apple = db.wordDao().getByWord("apple")!!
+            assertTrue(apple.isFavorite && apple.isKnown)
+            assertEquals(listOf(3L, 500L, 100L), listOf(apple.reviewBox.toLong(), apple.dueAt, apple.createdAt))
+            assertEquals(1, db.quizDao().observeSessions().first().size)
+            assertTrue(db.deckDao().getAll().isEmpty())
+
+            // Bộ mới dùng được, và khóa ngoại CASCADE có hiệu lực trên DB vừa nâng version.
+            val decks = DeckRepositoryImpl(db.deckDao())
+            val id = (decks.create("IELTS") as DeckResult.Saved).id
+            assertTrue(decks.setDecks("apple", setOf(id)))
+            assertEquals(1, decks.decks.first().single().wordCount)
+            db.wordDao().deleteByWord("apple")
+            assertEquals(0, decks.decks.first().single().wordCount)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
+        /** Schema v5 = v4 với saved_words có thêm hộp và hạn ôn (thứ tự cột không ảnh hưởng). */
+        val V5_SCHEMA: List<String> get() = V4_SCHEMA + listOf(
+            "ALTER TABLE `saved_words` ADD COLUMN `reviewBox` INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE `saved_words` ADD COLUMN `dueAt` INTEGER NOT NULL DEFAULT 0",
+        )
+
         /** Schema v4 = v3 + bảng đệm tra từ (app/schemas/.../4.json). */
         val V4_SCHEMA: List<String> get() = V3_SCHEMA + listOf(
             "CREATE TABLE IF NOT EXISTS `word_cache` (`word` TEXT NOT NULL, `json` TEXT NOT NULL, " +

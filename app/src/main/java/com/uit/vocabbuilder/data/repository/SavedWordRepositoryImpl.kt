@@ -53,15 +53,19 @@ class SavedWordRepositoryImpl(
     override suspend fun setFavorite(text: String, favorite: Boolean): Boolean =
         logger.guard("set favorite failed", false) { dao.setFavorite(normalizeWord(text), favorite) > 0 }
 
-    override fun search(query: String, filter: WordFilter): Flow<List<Word>> {
+    override fun search(query: String, filter: WordFilter, deckId: Long?): Flow<List<Word>> {
         val key = escapeLike(normalizeWord(query))
         val (favoriteOnly, known) = filter.toColumns()
-        return dao.search(contains = "%$key%", prefix = "$key%", favoriteOnly = favoriteOnly, known = known)
+        return dao.search(contains = "%$key%", prefix = "$key%", favoriteOnly = favoriteOnly, known = known, deckId = deckId)
             .map { rows -> rows.map { it.toDomain() } }
             .catch { logger.log("search saved words failed", it); emit(emptyList()) }
     }
 
-    override val counts: Flow<WordCounts> = dao.observeCounts()
+    override val counts: Flow<WordCounts> = observeCounts(deckId = null)
+
+    override fun countsInDeck(deckId: Long): Flow<WordCounts> = observeCounts(deckId)
+
+    private fun observeCounts(deckId: Long?): Flow<WordCounts> = dao.observeCounts(deckId)
         .map { WordCounts(total = it.total, known = it.known, favorite = it.favorite) }
         .catch { logger.log("observe word counts failed", it); emit(WordCounts()) }
 
@@ -80,18 +84,18 @@ class SavedWordRepositoryImpl(
     override fun isFavorite(text: String): Flow<Boolean> = dao.observeFavorite(normalizeWord(text))
         .catch { logger.log("observe isFavorite failed", it); emit(false) }
 
-    override suspend fun studyWords(filter: WordFilter, limit: Int): List<Word> {
+    override suspend fun studyWords(filter: WordFilter, limit: Int, deckId: Long?): List<Word> {
         if (limit <= 0) return emptyList()
         val (favoriteOnly, known) = filter.toColumns()
         return logger.guard("load study words failed", emptyList()) {
-            dao.random(favoriteOnly, known, limit).map { it.toDomain() }
+            dao.random(favoriteOnly, known, limit, deckId).map { it.toDomain() }
         }
     }
 
-    override suspend fun dueWords(limit: Int): List<Word> {
+    override suspend fun dueWords(limit: Int, deckId: Long?): List<Word> {
         if (limit <= 0) return emptyList()
         return logger.guard("load due words failed", emptyList()) {
-            dao.due(clock.now(), limit).map { it.toDomain() }
+            dao.due(clock.now(), limit, deckId).map { it.toDomain() }
         }
     }
 
