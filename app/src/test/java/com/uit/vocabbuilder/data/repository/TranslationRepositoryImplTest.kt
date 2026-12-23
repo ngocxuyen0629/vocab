@@ -166,6 +166,31 @@ class TranslationRepositoryImplTest {
     }
 
     @Test
+    fun wordWithSeveralEqualMeanings_showsThemAll() = runTest {
+        val api = FakeApi {
+            withMatches(
+                "góc lượn",
+                match("bank", "góc lượn", score = 1.0),
+                match("bank", ".", score = 0.99),
+                match("Bank", "Ngân hàng", score = 0.98),
+                match("bank", "ngân hàng", quality = 70, score = 0.5),
+                match("bank", "bờ sông", quality = 70, score = 0.4),
+                match("bank", "rác", quality = 0, score = 1.0),
+            )
+        }
+        // Trùng nghĩa chỉ khác hoa/thường chỉ hiện một lần, mục chất lượng 0 bị loại, tối đa 3 nghĩa.
+        assertEquals(TranslationResult.Found("góc lượn; Ngân hàng; bờ sông"), repo(api).toVietnamese("bank"))
+    }
+
+    @Test
+    fun edgePunctuationIsIgnored_soAnEchoedWordHasNoTranslation() = runTest {
+        val api = FakeApi { withMatches("Karaoke?", match("karaoke", "Karaoke?", score = 1.0)) }
+        assertEquals(TranslationResult.NoTranslation, repo(api).toVietnamese("karaoke"))
+        val api2 = FakeApi { withMatches("x", match("hello", "Xin chào!", score = 1.0)) }
+        assertEquals(TranslationResult.Found("Xin chào"), repo(api2).toVietnamese("hello"))
+    }
+
+    @Test
     fun cancellation_isNotSwallowed() = runTest {
         try {
             repo(FakeApi { throw CancellationException("stop") }).toVietnamese("hello")

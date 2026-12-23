@@ -38,18 +38,28 @@ class TranslationRepositoryImpl(
         val quotaHit = dto.responseData?.translatedText.orEmpty().startsWith("MYMEMORY WARNING", ignoreCase = true)
         if (quotaHit) return TranslationResult.Unavailable
 
-        // `responseData` chỉ là ứng viên đứng đầu và hay là mẩu câu lạc đề ("bank" -> "góc lượn" thì khó tránh,
-        // nhưng "serendipity" -> "Quán "Tình cờ"..." thì lọc được): chọn lại trong `matches`.
+        // `responseData` chỉ là ứng viên đứng đầu và hay là mẩu câu lạc đề ("serendipity" -> "Quán "Tình cờ"..."):
+        // chọn lại trong `matches`. Một từ nhiều nghĩa ("bank": "góc lượn" / "Ngân hàng") có nhiều mục ngang điểm
+        // mà không có tín hiệu nào cho biết mục nào đúng, nên giữ vài nghĩa thay vì đoán một.
         val candidates = dto.matches.orEmpty()
             .filter { it.segment.sameWord(key) }
             .mapNotNull { m -> clean(m.translation)?.let { it to m } }
             .filter { (text, _) -> !text.equals(key, ignoreCase = true) }
-        val best = candidates.maxWithOrNull(
-            compareBy<Pair<String, TranslationMatchDto>> { it.second.quality.number() }
-                .thenBy { it.second.match.number() }
-                .thenBy { it.second.usageCount.number() },
+        val ranked = candidates.sortedWith(
+            compareByDescending<Pair<String, TranslationMatchDto>> { it.second.quality.number() }
+                .thenByDescending { it.second.match.number() }
+                .thenByDescending { it.second.usageCount.number() },
         )
-        if (best != null) return TranslationResult.Found(best.first)
+        if (ranked.isNotEmpty()) {
+            // Chỉ lấy những mục có chất lượng gần mục tốt nhất, để điểm 0 không lọt vào cạnh nghĩa tốt.
+            val floor = ranked.first().second.quality.number() - QUALITY_WINDOW
+            val meanings = ranked
+                .filter { it.second.quality.number() >= floor }
+                .map { it.first }
+                .distinctBy { it.lowercase() }
+                .take(MAX_MEANINGS)
+            return TranslationResult.Found(meanings.joinToString("; "))
+        }
 
         // Không có `matches` (định dạng cũ) thì dùng bản dịch chính nếu nó sạch.
         if (dto.matches.isNullOrEmpty()) {
@@ -61,7 +71,8 @@ class TranslationRepositoryImpl(
 
     /** Giải mã HTML, bỏ thẻ; null nếu còn rác (rỗng, không có chữ, dấu hiệu lỗi của hệ thống dịch). */
     private fun clean(raw: String?): String? {
-        val text = decodeHtml(raw.orEmpty()).replace(Regex("<[^>]*>"), "").trim()
+        // Bỏ dấu câu ở hai đầu: "Karaoke?" vẫn là từ gốc chứ không phải bản dịch.
+        val text = decodeHtml(raw.orEmpty()).replace(Regex("<[^>]*>"), "").trim().trim { it in EDGE_PUNCTUATION || it.isWhitespace() }
         if (text.none { it.isLetter() }) return null
         if (text.startsWith("[object ", ignoreCase = true)) return null
         return text
@@ -75,6 +86,10 @@ class TranslationRepositoryImpl(
 
     private companion object {
         const val MEMO_LIMIT = 100
+        const val MAX_MEANINGS = 3
+        const val QUALITY_WINDOW = 10.0
+        const val EDGE_PUNCTUATION_CHARS = ".,;:!?…\"'“”‘’-–—"
+        val EDGE_PUNCTUATION = EDGE_PUNCTUATION_CHARS.toSet()
 
         val NUMERIC_ENTITY = Regex("&#(x[0-9a-fA-F]+|[0-9]+);")
         val NAMED_ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
