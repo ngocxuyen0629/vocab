@@ -25,8 +25,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,18 +58,24 @@ internal fun AssignDecksDialog(
     onDismiss: () -> Unit,
 ) {
     var checked by rememberSaveable(word) { mutableStateOf(current.toList()) }
+    val newDeck = rememberDeckNameState()
+    val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.deck_assign_title, word)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                DeckCheckList(decks, checked, onChange = { checked = it }, create = actions.create)
+                DeckCheckList(decks, checked, onChange = { checked = it }, create = actions.create, newDeck = newDeck)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                actions.onAssign(word, checked.toSet())
-                onDismiss()
+            TextButton(enabled = !newDeck.saving, onClick = {
+                scope.launch {
+                    // Tên đã gõ mà chưa bấm "Tạo" thì tạo luôn; không tạo được thì giữ hộp thoại để hiện lỗi.
+                    val ids = newDeck.addPending(checked, actions.create) ?: return@launch
+                    actions.onAssign(word, ids.toSet())
+                    onDismiss()
+                }
             }) { Text(stringResource(R.string.edit_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
@@ -83,6 +89,7 @@ internal fun ColumnScope.DeckCheckList(
     checked: List<Long>,
     onChange: (List<Long>) -> Unit,
     create: suspend (String) -> DeckResult,
+    newDeck: DeckNameState = rememberDeckNameState(),
 ) {
     decks.forEach { deck ->
         val selected = deck.id in checked
@@ -104,6 +111,7 @@ internal fun ColumnScope.DeckCheckList(
         label = stringResource(R.string.deck_new_name),
         action = stringResource(R.string.deck_create),
         submit = create,
+        state = newDeck,
         onSaved = { id -> onChange(checked + id) },
     )
 }
@@ -134,7 +142,7 @@ internal fun ColumnScope.DeckList(decks: List<Deck>, actions: DeckActions) {
             DeckNameField(
                 label = stringResource(R.string.deck_rename_label),
                 action = stringResource(R.string.edit_save),
-                initial = deck.name,
+                state = rememberDeckNameState(deck.name),
                 submit = { actions.rename(deck.id, it) },
                 onSaved = { renamingId = null },
             )
@@ -184,20 +192,63 @@ internal fun ColumnScope.DeckList(decks: List<Deck>, actions: DeckActions) {
     }
 }
 
+/** Nội dung ô nhập tên bộ, tách khỏi ô để nút Lưu của hộp thoại cũng dùng được. */
+internal class DeckNameState(initial: String = "") {
+    var name by mutableStateOf(initial)
+        private set
+    var error by mutableStateOf<DeckResult?>(null)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+
+    fun onNameChange(value: String) {
+        name = value
+        error = null
+    }
+
+    /** Gửi tên đang gõ; trả id và xóa ô nếu lưu được, null và đặt [error] nếu không. */
+    suspend fun submit(action: suspend (String) -> DeckResult): Long? {
+        if (saving) return null
+        saving = true
+        val result = try {
+            action(name)
+        } finally {
+            saving = false
+        }
+        if (result is DeckResult.Saved) {
+            onNameChange("")
+            return result.id
+        }
+        error = result
+        return null
+    }
+
+    /** [checked] cộng bộ có tên đang gõ dở (nếu có); null nếu không tạo được bộ đó. */
+    suspend fun addPending(checked: List<Long>, create: suspend (String) -> DeckResult): List<Long>? {
+        if (name.isBlank()) return checked
+        return submit(create)?.let { checked + it }
+    }
+
+    companion object {
+        val Saver = Saver<DeckNameState, String>(save = { it.name }, restore = { DeckNameState(it) })
+    }
+}
+
+@Composable
+internal fun rememberDeckNameState(initial: String = ""): DeckNameState =
+    rememberSaveable(saver = DeckNameState.Saver) { DeckNameState(initial) }
+
 /** Ô nhập tên bộ kèm nút; lỗi (trống, trùng tên...) hiện ngay dưới ô, lưu xong thì xóa ô. */
 @Composable
 private fun DeckNameField(
     label: String,
     action: String,
     submit: suspend (String) -> DeckResult,
-    initial: String = "",
+    state: DeckNameState = rememberDeckNameState(),
     onSaved: (Long) -> Unit = {},
 ) {
-    var name by rememberSaveable { mutableStateOf(initial) }
-    var error by remember { mutableStateOf<DeckResult?>(null) }
-    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val errorText = when (error) {
+    val errorText = when (state.error) {
         null, is DeckResult.Saved -> null
         DeckResult.InvalidName -> stringResource(R.string.deck_error_invalid, Deck.MAX_NAME_LENGTH)
         DeckResult.NameTaken -> stringResource(R.string.deck_error_taken)
@@ -205,11 +256,8 @@ private fun DeckNameField(
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
-            value = name,
-            onValueChange = {
-                name = it
-                error = null
-            },
+            value = state.name,
+            onValueChange = state::onNameChange,
             label = { Text(label) },
             singleLine = true,
             isError = errorText != null,
@@ -217,20 +265,8 @@ private fun DeckNameField(
             modifier = Modifier.weight(1f),
         )
         TextButton(
-            enabled = name.isNotBlank() && !saving,
-            onClick = {
-                saving = true
-                scope.launch {
-                    val result = submit(name)
-                    saving = false
-                    if (result is DeckResult.Saved) {
-                        name = ""
-                        onSaved(result.id)
-                    } else {
-                        error = result
-                    }
-                }
-            },
+            enabled = state.name.isNotBlank() && !state.saving,
+            onClick = { scope.launch { state.submit(submit)?.let(onSaved) } },
         ) { Text(action) }
     }
 }

@@ -1,11 +1,26 @@
 package com.uit.vocabbuilder.data.backup
 
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.uit.vocabbuilder.data.local.mapper.normalizeWord
 import com.uit.vocabbuilder.domain.backup.BackupError
 import com.uit.vocabbuilder.domain.backup.BackupFormat
 import com.uit.vocabbuilder.domain.model.ReviewSchedule
+
+/** Những mục file có thể không có (vd. CSV tự soạn chỉ có từ và nghĩa). */
+enum class BackupField(val column: String) {
+    PHONETIC("phonetic"),
+    PART_OF_SPEECH("partOfSpeech"),
+    EXAMPLE("example"),
+    AUDIO_URL("audioUrl"),
+    IS_FAVORITE("isFavorite"),
+    IS_KNOWN("isKnown"),
+    REVIEW_BOX("reviewBox"),
+    DUE_AT("dueAt"),
+    CREATED_AT("createdAt"),
+}
 
 /** Một từ trong file sao lưu, đã kiểm tra hợp lệ. */
 data class BackupWord(
@@ -19,9 +34,11 @@ data class BackupWord(
     val isKnown: Boolean = false,
     val reviewBox: Int = 0,
     val dueAt: Long = 0,
-    /** null nếu file không ghi (vd. CSV tự soạn): dùng thời điểm nhập. */
+    /** null nếu file không ghi: từ mới dùng thời điểm nhập. */
     val createdAt: Long? = null,
     val decks: List<String> = emptyList(),
+    /** Mục file không cho biết; giá trị ở trên chỉ là mặc định, không được ghi đè lên từ đã có. */
+    val missing: Set<BackupField> = emptySet(),
 )
 
 /** [decks] gồm cả bộ chưa có từ nào (CSV không ghi được những bộ này). */
@@ -39,11 +56,12 @@ object BackupCodec {
         "isFavorite", "isKnown", "reviewBox", "dueAt", "createdAt", "decks",
     )
 
-    private val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
+    // serializeNulls: phân biệt "từ không có ví dụ" (null) với "file không có mục ví dụ".
+    private val gson = GsonBuilder().serializeNulls().setPrettyPrinting().disableHtmlEscaping().create()
 
     fun encode(data: BackupData, format: BackupFormat): String = when (format) {
         BackupFormat.JSON -> gson.toJson(
-            FileJson(FORMAT, VERSION, data.decks, data.words.map { it.toJson() }),
+            FileJson(FORMAT, VERSION, data.decks, data.words.map { gson.toJsonTree(it.toJson()) }),
         )
         // BOM để Excel nhận ra UTF-8, không thì phiên âm và tiếng Việt bị lỗi chữ.
         BackupFormat.CSV -> BOM + Csv.write(listOf(COLUMNS) + data.words.map { it.toCells() })
@@ -61,7 +79,7 @@ object BackupCodec {
         val format: String?,
         val version: Int?,
         val decks: List<String?>?,
-        val words: List<WordJson?>?,
+        val words: List<JsonElement?>?,
     )
 
     private data class WordJson(
@@ -85,41 +103,46 @@ object BackupCodec {
     )
 
     private fun decodeJson(text: String): BackupData {
-        val file = try {
-            gson.fromJson(text, FileJson::class.java)
-        } catch (e: JsonParseException) {
-            null
-        }
+        val file = parse { gson.fromJson(text, FileJson::class.java) }
         if (file == null || file.format != FORMAT || file.version == null || file.words == null) {
             fail(BackupError.NotABackup)
         }
         if (file.version > VERSION) fail(BackupError.NewerVersion)
-        val words = file.words.mapIndexed { index, w ->
+        val words = file.words.mapIndexed { index, element ->
+            val json = element as? JsonObject ?: fail(BackupError.BadWord(index + 1))
+            val w = parse { gson.fromJson(json, WordJson::class.java) } ?: fail(BackupError.NotABackup)
             validate(
                 position = index + 1,
-                word = w?.word,
-                phonetic = w?.phonetic,
-                partOfSpeech = w?.partOfSpeech,
-                definition = w?.definition,
-                example = w?.example,
-                audioUrl = w?.audioUrl,
-                isFavorite = w?.isFavorite ?: false,
-                isKnown = w?.isKnown ?: false,
-                reviewBox = w?.reviewBox ?: 0,
-                dueAt = w?.dueAt ?: 0,
-                createdAt = w?.createdAt,
-                decks = w?.decks.orEmpty().filterNotNull(),
+                word = w.word,
+                phonetic = w.phonetic,
+                partOfSpeech = w.partOfSpeech,
+                definition = w.definition,
+                example = w.example,
+                audioUrl = w.audioUrl,
+                isFavorite = w.isFavorite,
+                isKnown = w.isKnown,
+                reviewBox = w.reviewBox,
+                dueAt = w.dueAt,
+                createdAt = w.createdAt,
+                decks = w.decks.orEmpty().filterNotNull(),
+                hasField = { json.has(it.column) },
             )
         }
         return BackupData(words, cleanDecks(file.decks.orEmpty().filterNotNull()))
+    }
+
+    private fun <T> parse(read: () -> T?): T? = try {
+        read()
+    } catch (e: JsonParseException) {
+        null
     }
 
     // ---- CSV ----
 
     private fun BackupWord.toCells(): List<String> = listOf(
         word, phonetic.orEmpty(), partOfSpeech.orEmpty(), definition, example.orEmpty(), audioUrl.orEmpty(),
-        isFavorite.toString(), isKnown.toString(), reviewBox.toString(), dueAt.toString(),
-        createdAt?.toString().orEmpty(),
+        isFavorite.toString(), isKnown.toString(), reviewBox.toString(), BackupTime.write(dueAt),
+        createdAt?.let(BackupTime::write).orEmpty(),
         decks.joinToString(";") { it.replace("\\", "\\\\").replace(";", "\\;") },
     )
 
@@ -138,10 +161,11 @@ object BackupCodec {
             if (cells.size > columns.size) fail(BackupError.BadWord(position))
             fun cell(name: String): String? =
                 cells.getOrNull(columns.indexOf(name.lowercase()))?.takeIf { it.isNotBlank() }
-            fun number(name: String): Long? =
-                cell(name)?.let { it.trim().toLongOrNull() ?: fail(BackupError.BadWord(position)) }
-            fun flag(name: String): Boolean = when (cell(name)?.trim()?.lowercase()) {
-                null, "false", "0" -> false
+            fun <T : Any> read(name: String, convert: (String) -> T?): T? =
+                cell(name)?.let { convert(it.trim()) ?: fail(BackupError.BadWord(position)) }
+            fun flag(name: String): Boolean? = when (cell(name)?.trim()?.lowercase()) {
+                null -> null
+                "false", "0" -> false
                 "true", "1" -> true
                 else -> fail(BackupError.BadWord(position))
             }
@@ -155,10 +179,12 @@ object BackupCodec {
                 audioUrl = cell("audioUrl"),
                 isFavorite = flag("isFavorite"),
                 isKnown = flag("isKnown"),
-                reviewBox = number("reviewBox")?.let { if (it in 0..ReviewSchedule.MAX_BOX) it.toInt() else -1 } ?: 0,
-                dueAt = number("dueAt") ?: 0,
-                createdAt = number("createdAt"),
+                reviewBox = read("reviewBox", String::toIntOrNull),
+                dueAt = read("dueAt", BackupTime::read),
+                createdAt = read("createdAt", BackupTime::read),
                 decks = cell("decks")?.let(::splitDecks).orEmpty(),
+                // Dòng bị thiếu ô ở cuối thì các mục đó cũng coi như không có.
+                hasField = { columns.indexOf(it.column.lowercase()) in cells.indices },
             )
         }
         return BackupData(words)
@@ -190,20 +216,28 @@ object BackupCodec {
         definition: String?,
         example: String?,
         audioUrl: String?,
-        isFavorite: Boolean,
-        isKnown: Boolean,
-        reviewBox: Int,
-        dueAt: Long,
+        isFavorite: Boolean?,
+        isKnown: Boolean?,
+        reviewBox: Int?,
+        dueAt: Long?,
         createdAt: Long?,
         decks: List<String>,
+        hasField: (BackupField) -> Boolean,
     ): BackupWord {
         val key = normalizeWord(word.orEmpty())
         val valid = key.isNotEmpty() && !definition.isNullOrBlank() &&
-            reviewBox in 0..ReviewSchedule.MAX_BOX && dueAt >= 0 && (createdAt == null || createdAt >= 0)
+            (reviewBox ?: 0) in 0..ReviewSchedule.MAX_BOX && (dueAt ?: 0) >= 0 && (createdAt == null || createdAt >= 0)
         if (!valid) fail(BackupError.BadWord(position))
+        // Cờ, số và thời gian để trống cũng là không có; còn chữ để trống nghĩa là từ không có mục đó.
+        val missing = BackupField.entries.filterTo(mutableSetOf()) { !hasField(it) }
+        if (isFavorite == null) missing += BackupField.IS_FAVORITE
+        if (isKnown == null) missing += BackupField.IS_KNOWN
+        if (reviewBox == null) missing += BackupField.REVIEW_BOX
+        if (dueAt == null) missing += BackupField.DUE_AT
+        if (createdAt == null) missing += BackupField.CREATED_AT
         return BackupWord(
             key, phonetic, partOfSpeech, definition.orEmpty(), example, audioUrl,
-            isFavorite, isKnown, reviewBox, dueAt, createdAt, cleanDecks(decks),
+            isFavorite ?: false, isKnown ?: false, reviewBox ?: 0, dueAt ?: 0, createdAt, cleanDecks(decks), missing,
         )
     }
 

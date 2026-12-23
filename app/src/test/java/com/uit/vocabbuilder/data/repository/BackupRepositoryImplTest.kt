@@ -185,6 +185,62 @@ class BackupRepositoryImplTest {
     }
 
     @Test
+    fun csvTimes_areTextSoSpreadsheetsKeepThem_andOldNumbersStillWork() = runTest {
+        fillSource()
+        val csv = export(BackupFormat.CSV).decodeToString()
+        assertFalse(csv, Regex("""\d{12,}""").containsMatchIn(csv))
+
+        val text = "word,definition,dueAt,createdAt\na,b,2026-12-23T10:00:00Z,1766000000123\nc,d,2026-12-23T10:00:00.250Z,"
+        assertEquals(ImportResult.Done(2, 0, 0), import(text.toByteArray()))
+        val a = target.wordDao().getByWord("a")!!
+        assertEquals(1_798_020_000_000, a.dueAt)
+        assertEquals(1_766_000_000_123, a.createdAt)
+        assertEquals(1_798_020_000_250, target.wordDao().getByWord("c")!!.dueAt)
+
+        for (bad in listOf("2026-13-01T10:00:00Z", "2026-12-23", "23/12/2026", "1.766E+12")) {
+            val result = import("word,definition,dueAt\nx,y,$bad".toByteArray())
+            assertEquals(bad, ImportResult.Invalid(BackupError.BadWord(1)), result)
+        }
+    }
+
+    @Test
+    fun replace_keepsWhatTheFileDoesNotHave() = runTest {
+        val mine = SavedWord(
+            word = "apple", phonetic = "/ˈæpl/", partOfSpeech = "noun", definition = "old", example = "An apple.",
+            audioUrl = "https://example.com/a.mp3", isFavorite = true, isKnown = true, reviewBox = 5, dueAt = 900, createdAt = 100,
+        )
+        val id = target.wordDao().insert(mine)
+        suspend fun replaceWith(text: String): SavedWord {
+            assertEquals(ImportResult.Done(0, 1, 0), import(text.toByteArray(), DuplicatePolicy.REPLACE))
+            return target.wordDao().getByWord("apple")!!
+        }
+
+        assertEquals(mine.copy(id = id, definition = "new"), replaceWith("word,definition\napple,new"))
+        assertEquals(
+            mine.copy(id = id, definition = "json"),
+            replaceWith("""{"format":"vocab-builder","version":1,"words":[{"word":"apple","definition":"json"}]}"""),
+        )
+        // Cờ và số để trống là không cho biết; ví dụ để trống là từ không có ví dụ.
+        assertEquals(
+            mine.copy(id = id, definition = "x", example = null, isKnown = false),
+            replaceWith("word,definition,example,isFavorite,isKnown,reviewBox,dueAt\napple,x,,,false,,"),
+        )
+    }
+
+    @Test
+    fun replaceWithAFullBackup_alsoRestoresEmptyValues() = runTest {
+        source.wordDao().insert(SavedWord(word = "apple", definition = "d", createdAt = 1))
+        for (format in BackupFormat.entries) {
+            target.wordDao().deleteByWord("apple")
+            target.wordDao().insert(
+                SavedWord(word = "apple", phonetic = "/x/", definition = "old", example = "e", isFavorite = true, reviewBox = 3, dueAt = 9, createdAt = 2),
+            )
+            assertEquals(ImportResult.Done(0, 1, 0), import(export(format), DuplicatePolicy.REPLACE))
+            assertEquals("$format", source.content(), target.content())
+        }
+    }
+
+    @Test
     fun databaseErrorDuringImport_rollsBack() = runTest {
         fillSource()
         val file = export(BackupFormat.JSON)

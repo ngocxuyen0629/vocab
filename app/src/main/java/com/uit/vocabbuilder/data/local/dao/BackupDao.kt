@@ -17,6 +17,9 @@ data class NotebookSnapshot(
     val deckWords: List<DeckWordEntity>,
 )
 
+/** Một từ cần nhập: [toEntity] nhận dòng đang có (null nếu là từ mới) và trả dòng cần ghi. */
+class ImportWord(val word: String, val decks: List<String>, val toEntity: (existing: SavedWord?) -> SavedWord)
+
 data class ImportCounts(val added: Int, val replaced: Int, val skipped: Int)
 
 /** Đọc và ghi cả sổ từ trong một transaction, cho việc xuất / nhập file. */
@@ -34,8 +37,8 @@ interface BackupDao {
     @Transaction
     suspend fun snapshot(): NotebookSnapshot = NotebookSnapshot(words(), decks(), deckWords())
 
-    @Query("SELECT id FROM saved_words WHERE word = :word")
-    suspend fun wordId(word: String): Long?
+    @Query("SELECT * FROM saved_words WHERE word = :word")
+    suspend fun findWord(word: String): SavedWord?
 
     @Insert
     suspend fun insertWord(word: SavedWord): Long
@@ -50,12 +53,12 @@ interface BackupDao {
     suspend fun linkWords(rows: List<DeckWordEntity>)
 
     /**
-     * Ghi [words] (từ kèm tên các bộ) và [deckNames]. Từ đã có thì bỏ qua, hoặc thay nếu [replace] (giữ id nên
+     * Ghi [words] và [deckNames]. Từ đã có thì bỏ qua, hoặc thay nếu [replace] (giữ id nên
      * không mất liên kết bộ). Bộ được ghép theo tên không phân biệt hoa thường. Lỗi giữa chừng thì hoàn tác hết.
      */
     @Transaction
     suspend fun importAll(
-        words: List<Pair<SavedWord, List<String>>>,
+        words: List<ImportWord>,
         deckNames: List<String>,
         replace: Boolean,
         now: Long,
@@ -68,12 +71,12 @@ interface BackupDao {
         var replaced = 0
         var skipped = 0
         deckNames.forEach { deckId(it) }
-        words.forEach { (word, decks) ->
-            val existing = wordId(word.word)
+        words.forEach { word ->
+            val existing = findWord(word.word)
             val id = when {
-                existing == null -> insertWord(word).also { added++ }
-                replace -> existing.also {
-                    updateWord(word.copy(id = it))
+                existing == null -> insertWord(word.toEntity(null)).also { added++ }
+                replace -> existing.id.also {
+                    updateWord(word.toEntity(existing).copy(id = it))
                     replaced++
                 }
                 else -> {
@@ -81,7 +84,7 @@ interface BackupDao {
                     return@forEach
                 }
             }
-            linkWords(decks.map { DeckWordEntity(deckId(it), id) })
+            linkWords(word.decks.map { DeckWordEntity(deckId(it), id) })
         }
         return ImportCounts(added, replaced, skipped)
     }

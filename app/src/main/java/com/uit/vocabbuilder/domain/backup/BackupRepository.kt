@@ -16,7 +16,7 @@ enum class DuplicatePolicy {
     /** Giữ nguyên bản trong sổ. */
     SKIP,
 
-    /** Thay nghĩa, trạng thái học và lịch ôn bằng bản trong file; bộ của từ được gộp thêm, không bị gỡ. */
+    /** Thay nghĩa, trạng thái học và lịch ôn bằng bản trong file, mục nào file không có thì giữ nguyên; bộ của từ được gộp thêm, không bị gỡ. */
     REPLACE,
 }
 

@@ -2,9 +2,11 @@ package com.uit.vocabbuilder.data.repository
 
 import com.uit.vocabbuilder.data.backup.BackupCodec
 import com.uit.vocabbuilder.data.backup.BackupData
+import com.uit.vocabbuilder.data.backup.BackupField
 import com.uit.vocabbuilder.data.backup.BackupFormatException
 import com.uit.vocabbuilder.data.backup.BackupWord
 import com.uit.vocabbuilder.data.local.dao.BackupDao
+import com.uit.vocabbuilder.data.local.dao.ImportWord
 import com.uit.vocabbuilder.data.local.dao.NotebookSnapshot
 import com.uit.vocabbuilder.data.local.entity.SavedWord
 import com.uit.vocabbuilder.domain.backup.BackupError
@@ -51,7 +53,7 @@ class BackupRepositoryImpl(
                 }
                 val now = clock.now()
                 val counts = dao.importAll(
-                    words = data.words.map { it.toEntity(now) to it.decks },
+                    words = data.words.map { w -> ImportWord(w.word, w.decks) { existing -> w.toEntity(existing, now) } },
                     deckNames = data.decks,
                     replace = policy == DuplicatePolicy.REPLACE,
                     now = now,
@@ -97,16 +99,21 @@ private fun NotebookSnapshot.toBackup(): BackupData {
     )
 }
 
-private fun BackupWord.toEntity(now: Long) = SavedWord(
-    word = word,
-    phonetic = phonetic,
-    partOfSpeech = partOfSpeech,
-    definition = definition,
-    example = example,
-    audioUrl = audioUrl,
-    isFavorite = isFavorite,
-    isKnown = isKnown,
-    reviewBox = reviewBox,
-    dueAt = dueAt,
-    createdAt = createdAt ?: now,
-)
+/** Từ đã có trong sổ thì giữ nguyên những mục file không cho biết, để không mất tiến độ học. */
+private fun BackupWord.toEntity(existing: SavedWord?, now: Long): SavedWord {
+    fun <T> pick(field: BackupField, fromFile: T, fromNotebook: (SavedWord) -> T): T =
+        if (existing != null && field in missing) fromNotebook(existing) else fromFile
+    return SavedWord(
+        word = word,
+        phonetic = pick(BackupField.PHONETIC, phonetic) { it.phonetic },
+        partOfSpeech = pick(BackupField.PART_OF_SPEECH, partOfSpeech) { it.partOfSpeech },
+        definition = definition,
+        example = pick(BackupField.EXAMPLE, example) { it.example },
+        audioUrl = pick(BackupField.AUDIO_URL, audioUrl) { it.audioUrl },
+        isFavorite = pick(BackupField.IS_FAVORITE, isFavorite) { it.isFavorite },
+        isKnown = pick(BackupField.IS_KNOWN, isKnown) { it.isKnown },
+        reviewBox = pick(BackupField.REVIEW_BOX, reviewBox) { it.reviewBox },
+        dueAt = pick(BackupField.DUE_AT, dueAt) { it.dueAt },
+        createdAt = pick(BackupField.CREATED_AT, createdAt ?: now) { it.createdAt },
+    )
+}

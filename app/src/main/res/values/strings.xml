@@ -65,7 +65,7 @@
     <string name="backup_pick_file">Chọn file</string>
     <string name="backup_duplicates">Nếu từ đã có trong sổ:</string>
     <string name="backup_skip">Bỏ qua, giữ bản trong sổ</string>
-    <string name="backup_replace">Thay bằng bản trong file (nghĩa, yêu thích, lịch ôn)</string>
+    <string name="backup_replace">Thay bằng bản trong file (mục nào file không có thì giữ nguyên)</string>
     <string name="backup_exported">Đã xuất %1$d từ ra file.</string>
     <string name="backup_export_failed">Không ghi được file. Hãy thử lại hoặc chọn nơi lưu khác.</string>
     <string name="backup_imported">Đã thêm %1$d từ, thay %2$d từ, bỏ qua %3$d từ trùng.</string>

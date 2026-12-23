@@ -172,7 +172,9 @@ erDiagram
 - **Sao lưu** (#52): file JSON có `format`, `version`, `decks`, `words`; CSV có dòng tiêu đề, các bộ cách nhau bằng `;`
   (`\` để escape). Gồm từ, yêu thích, đã biết, hộp ôn, hạn ôn, ngày lưu và bộ; không gồm lịch sử tra và quiz.
   File được kiểm tra hết trước khi ghi, và việc ghi nằm trong một transaction: hoặc nhập cả file, hoặc không đổi gì.
-  Từ trùng thì người dùng chọn **bỏ qua** hoặc **thay bằng bản trong file**. Không có lựa chọn "giữ bản mới hơn" vì
+  Từ trùng thì người dùng chọn **bỏ qua** hoặc **thay bằng bản trong file** (mục
+  nào file không có, vd. CSV chỉ có từ và nghĩa, thì giữ giá trị trong sổ). Thời gian trong CSV viết dạng chữ ISO 8601 (UTC)
+  vì Excel làm hỏng số 13 chữ số; lúc nhập nhận cả hai dạng. Không có lựa chọn "giữ bản mới hơn" vì
   `saved_words` không lưu thời điểm sửa. Đổi định dạng file thì tăng `BackupCodec.VERSION`.
 - **Biểu đồ tiến độ** (#54): `ProgressDao` trả mốc thời gian thô, `ProgressBuckets` gộp theo ngày / tuần (từ thứ Hai) bằng
   `Days.epochDay`. Khoảng không có dữ liệu vẫn có mặt với số 0; ngày không làm quiz khác với ngày sai hết.
