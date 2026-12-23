@@ -12,6 +12,8 @@ class DailyReminderWorker(context: Context, params: WorkerParameters) : Coroutin
 
     override suspend fun doWork(): Result {
         val app = applicationContext as VocabApp
+        // Phòng khi worker chạy đúng lúc người dùng vừa tắt nhắc.
+        if (!app.settingsRepository.settings.value.reminderEnabled) return Result.success()
         val due = app.savedWordRepository.dueCount().first()
         ReminderNotifier.show(applicationContext, due, WordOfDay.forTime(System.currentTimeMillis()))
         return Result.success()

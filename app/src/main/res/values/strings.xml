@@ -35,6 +35,27 @@
     <string name="home_streak_none">Học hôm nay để bắt đầu</string>
     <string name="search_suggestions">Thử tra</string>
 
+    <!-- Cài đặt (S6 #56) -->
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_voice">Giọng đọc</string>
+    <string name="settings_accent">Giọng</string>
+    <string name="settings_accent_us">Anh – Mỹ</string>
+    <string name="settings_accent_uk">Anh – Anh</string>
+    <string name="settings_speed">Tốc độ</string>
+    <string name="settings_speed_slow">Chậm</string>
+    <string name="settings_speed_normal">Bình thường</string>
+    <string name="settings_speed_fast">Nhanh</string>
+    <string name="settings_try_voice">Nghe thử</string>
+    <string name="settings_appearance">Giao diện</string>
+    <string name="settings_theme_system">Theo hệ thống</string>
+    <string name="settings_theme_light">Sáng</string>
+    <string name="settings_theme_dark">Tối</string>
+    <string name="settings_reminder">Nhắc học</string>
+    <string name="settings_reminder_enabled">Nhắc học hằng ngày</string>
+    <string name="settings_reminder_time">Giờ nhắc</string>
+    <string name="settings_notifications_blocked">Thông báo của app đang bị tắt nên lời nhắc sẽ không hiện.</string>
+    <string name="settings_open_notifications">Mở cài đặt thông báo</string>
+
     <!-- Word detail -->
     <string name="detail_title">Chi tiết từ</string>
     <string name="detail_back">Quay lại</string>
