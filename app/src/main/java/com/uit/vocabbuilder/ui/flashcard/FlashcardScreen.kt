@@ -1,7 +1,6 @@
 package com.uit.vocabbuilder.ui.flashcard
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,9 +46,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.model.Deck
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
+import com.uit.vocabbuilder.ui.common.DeckFilterRow
 import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.LoadingState
 import com.uit.vocabbuilder.ui.common.MessageState
@@ -60,6 +61,8 @@ import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 fun FlashcardScreen(vm: FlashcardViewModel, speaker: Speaker, onSearchWords: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val decks by vm.decks.collectAsStateWithLifecycle()
+    val deckId by vm.deckId.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -85,6 +88,9 @@ fun FlashcardScreen(vm: FlashcardViewModel, speaker: Speaker, onSearchWords: () 
         onSpeak = speaker::speak,
         onRestart = vm::start,
         onSearchWords = onSearchWords,
+        decks = decks,
+        deckId = deckId,
+        onSelectDeck = vm::selectDeck,
     )
 }
 
@@ -96,6 +102,9 @@ fun FlashcardScreenContent(
     onSpeak: (String) -> Unit,
     onRestart: (WordFilter) -> Unit,
     onSearchWords: () -> Unit,
+    decks: List<Deck> = emptyList(),
+    deckId: Long? = null,
+    onSelectDeck: (Long?) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -105,28 +114,37 @@ fun FlashcardScreenContent(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        Box(
+        Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
         ) {
+            if (decks.isNotEmpty()) DeckFilterRow(decks, deckId, onSelectDeck, Modifier.padding(bottom = 8.dp))
             when (state) {
                 FlashcardState.Loading -> LoadingState()
                 is FlashcardState.Empty -> MessageState(
                     icon = AppIcons.Layers,
                     modifier = Modifier.fillMaxSize(),
                     title = stringResource(
-                        if (state.filter == WordFilter.LEARNING) R.string.flashcard_no_learning_title
-                        else R.string.flashcard_empty_title,
+                        when {
+                            state.filter == WordFilter.LEARNING -> R.string.flashcard_no_learning_title
+                            state.deckId != null -> R.string.flashcard_empty_deck_title
+                            else -> R.string.flashcard_empty_title
+                        },
                     ),
                     body = stringResource(
-                        if (state.filter == WordFilter.LEARNING) R.string.flashcard_no_learning_body
-                        else R.string.flashcard_empty_body,
+                        when {
+                            state.filter == WordFilter.LEARNING -> R.string.flashcard_no_learning_body
+                            state.deckId != null -> R.string.flashcard_empty_deck_body
+                            else -> R.string.flashcard_empty_body
+                        },
                     ),
                 ) {
                     if (state.filter == WordFilter.LEARNING) {
                         PillButton(stringResource(R.string.flashcard_restart), onClick = { onRestart(WordFilter.ALL) }, height = 48.dp)
+                    } else if (state.deckId != null) {
+                        PillButton(stringResource(R.string.flashcard_study_all), onClick = { onSelectDeck(null) }, height = 48.dp)
                     } else {
                         PillButton(stringResource(R.string.saved_empty_action), onClick = onSearchWords, height = 48.dp)
                     }

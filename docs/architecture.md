@@ -188,13 +188,14 @@ interface SavedWordRepository {                          // TV2
     fun isFavorite(text: String): Flow<Boolean>          // S3 (#12): nút yêu thích ở màn Chi tiết
 
     // S3 (#11): tìm kiếm, lọc, sửa
-    fun search(query: String = "", filter: WordFilter = WordFilter.ALL): Flow<List<Word>>
+    fun search(query: String = "", filter: WordFilter = WordFilter.ALL, deckId: Long? = null): Flow<List<Word>>   // S6 (#53): deckId lọc theo bộ
     val counts: Flow<WordCounts>
+    fun countsInDeck(deckId: Long): Flow<WordCounts>     // S6 (#53)
     suspend fun update(text: String, definition: String, example: String?): Boolean  // false nếu chưa lưu / nghĩa trống
     suspend fun setKnown(text: String, known: Boolean): Boolean         // false nếu từ chưa được lưu
 
     // S3 (#12): truy vấn cho Flashcard/Quiz (suspend, ảnh chụp một lần cho mỗi lượt học)
-    suspend fun studyWords(filter: WordFilter = WordFilter.ALL, limit: Int = 20): List<Word>   // ngẫu nhiên
+    suspend fun studyWords(filter: WordFilter = WordFilter.ALL, limit: Int = 20, deckId: Long? = null): List<Word>   // ngẫu nhiên
     suspend fun distractors(text: String, count: Int = 3): List<String>   // đáp án sai: nghĩa của từ khác, không trùng
 }
 
@@ -214,6 +215,24 @@ interface QuizRepository {                               // TV2 (TV3 dùng)
     // S4 (#15): thống kê
     val stats: Flow<QuizStats>
     fun weakWords(limit: Int = 10): Flow<List<WordQuizStats>>   // từ sai ít nhất một lần, sai nhiều nhất trước
+}
+
+interface DeckRepository {                               // TV2, S6 (#53)
+    val decks: Flow<List<Deck>>                          // kèm số từ, theo tên
+    val memberships: Flow<Map<String, Set<Long>>>        // từ -> id các bộ chứa nó
+    suspend fun create(name: String): DeckResult         // Saved / InvalidName / NameTaken / Failed
+    suspend fun rename(id: Long, name: String): DeckResult
+    suspend fun delete(id: Long): Boolean                // từ trong bộ vẫn còn
+    suspend fun setDecks(text: String, deckIds: Set<Long>): Boolean
+}
+
+interface BackupRepository {                             // TV2, S6 (#52), ở domain/backup
+    suspend fun export(format: BackupFormat, open: () -> OutputStream?): ExportResult
+    suspend fun import(policy: DuplicatePolicy, open: () -> InputStream?): ImportResult
+}
+
+interface ProgressRepository {                           // TV2, S6 (#54)
+    val progress: Flow<StudyProgress>
 }
 ```
 

@@ -27,9 +27,13 @@ import androidx.compose.ui.test.printToString
 import com.uit.vocabbuilder.MainContent
 import com.uit.vocabbuilder.data.inMemoryDb
 import com.uit.vocabbuilder.data.local.database.AppDatabase
+import com.uit.vocabbuilder.data.repository.BackupRepositoryImpl
+import com.uit.vocabbuilder.data.repository.DeckRepositoryImpl
+import com.uit.vocabbuilder.data.repository.ProgressRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
+import com.uit.vocabbuilder.domain.model.DeckResult
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
@@ -85,6 +89,9 @@ class MainFlowTest {
                     },
                     studyStreak = StudyStreak.None,
                     quizRepository = QuizRepositoryImpl(db.quizDao()),
+                    deckRepository = DeckRepositoryImpl(db.deckDao()),
+                    backupRepository = BackupRepositoryImpl(db.backupDao()),
+                    progressRepository = ProgressRepositoryImpl(db.progressDao()),
                     speaker = { spoken += it },
                     settingsRepository = settings,
                     onReminderChanged = { rescheduled += it },
@@ -152,7 +159,8 @@ class MainFlowTest {
         waitForText("Xem lại bài làm")
         waitForText("Câu 1:", substring = true)
         rule.onNodeWithContentDescription("Quay lại").tap()
-        waitForText("Đúng 1 / 2 câu")
+        // Danh sách giữ vị trí cuộn ở phần lịch sử.
+        waitForText("Lịch sử bài làm")
 
         // Dữ liệu đã thật sự nằm trong DB.
         runBlocking {
@@ -298,18 +306,46 @@ class MainFlowTest {
      */
     private fun SemanticsNodeInteraction.tap() = assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
 
+    @Test
+    fun filterNotebookAndStudyByDeck() {
+        searchAndSave("apple")
+        searchAndSave("cat")
+        tab("Sổ từ").tap()
+        waitForText(APPLE)
+
+        // Hộp thoại có ô nhập không bao giờ "idle" trên Robolectric (xem DeckDialogsTest) nên xếp bộ qua repository.
+        runBlocking {
+            val decks = DeckRepositoryImpl(db.deckDao())
+            val id = (decks.create("IELTS") as DeckResult.Saved).id
+            decks.setDecks("apple", setOf(id))
+        }
+
+        val deckChip = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("IELTS")
+        waitUntil("chip IELTS có 1 từ") { rule.onAllNodes(deckChip and hasText("1")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(deckChip).tap()
+        waitUntil("chỉ còn apple") { !exists(CAT) && exists(APPLE) }
+
+        tab("Thẻ lật").tap()
+        waitForText("Thẻ 1 / 2")
+        rule.onNode(deckChip).tap()
+        waitForText("Thẻ 1 / 1")
+        waitForText("apple")
+    }
+
     private fun exists(text: String, substring: Boolean = false) =
         // Tiêu đề trên thanh đầu in hoa, nên so không phân biệt hoa / thường.
         rule.onAllNodes(hasText(text, substring = substring, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty()
 
     /** Room và ViewModel chạy bất đồng bộ, nên chờ chữ xuất hiện thay vì kiểm tra ngay. */
-    private fun waitForText(text: String, substring: Boolean = false) {
+    private fun waitForText(text: String, substring: Boolean = false) = waitUntil("\"$text\"") { exists(text, substring) }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
         // Robolectric: test chạy trên main thread, nên tự xử lý việc Room / coroutine gửi về main và
         // tự đẩy đồng hồ khung hình để hiệu ứng chuyển màn của NavHost chạy xong.
         val deadline = System.currentTimeMillis() + TIMEOUT
-        while (!exists(text, substring)) {
+        while (!condition()) {
             if (System.currentTimeMillis() > deadline) {
-                throw AssertionError("Không thấy \"$text\". Màn hình:\n" + rule.onRoot().printToString())
+                throw AssertionError("Không thấy $what. Màn hình:\n" + rule.onRoot().printToString())
             }
             ShadowLooper.idleMainLooper()
             rule.mainClock.advanceTimeBy(FRAME_MS)

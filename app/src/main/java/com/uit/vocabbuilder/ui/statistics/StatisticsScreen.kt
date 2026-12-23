@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.model.QuizAnswer
@@ -63,6 +64,10 @@ private fun ago(time: Long): String =
 @Composable
 fun StatisticsScreen(vm: StatisticsViewModel, onOpenSession: (Long) -> Unit, onStartQuiz: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.refreshStreak()
+        onPauseOrDispose { }
+    }
     StatisticsScreenContent(state, onOpenSession, onStartQuiz, onClearHistory = vm::clearHistory)
 }
 
@@ -89,8 +94,12 @@ fun StatisticsScreenContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { StreakCard(state.streakDays) }
         item { NotebookCard(state.counts, state.knownRatio) }
         item { QuizCard(state.stats) }
+        item { NewWordsCard(state.progress.newWordsByWeek) }
+        item { BoxesCard(state.progress.wordsByBox) }
+        item { AccuracyCard(state.progress.accuracyByDay, state.progress.accuracyByWeek) }
 
         if (state.sessions.isEmpty()) {
             item {

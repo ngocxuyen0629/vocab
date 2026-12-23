@@ -2,11 +2,12 @@ package com.uit.vocabbuilder.ui.saved
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -77,12 +77,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.model.Deck
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.CircleIconButton
 import com.uit.vocabbuilder.ui.common.AppBackground
+import com.uit.vocabbuilder.ui.common.DeckFilterRow
+import com.uit.vocabbuilder.ui.common.FilterPill
 import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.LoadingState
@@ -144,6 +147,9 @@ fun SavedScreen(
         onStudyFlashcard = onStudyFlashcard,
         onStudyQuiz = onStudyQuiz,
         onSearchWords = onSearchWords,
+        deckActions = remember(vm) {
+            DeckActions(vm::onDeckChange, vm::setDecks, vm::createDeck, vm::renameDeck, vm::deleteDeck)
+        },
     )
 }
 
@@ -172,11 +178,14 @@ fun SavedScreenContent(
     onStudyFlashcard: () -> Unit = {},
     onStudyQuiz: () -> Unit = {},
     onSearchWords: () -> Unit = {},
+    deckActions: DeckActions = DeckActions(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     // Hộp thoại giữ khóa từ (String) để còn sau khi xoay màn hình; Word lấy lại từ danh sách hiện tại.
     var editingKey by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var assigningKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var managingDecks by rememberSaveable { mutableStateOf(false) }
     val words = (state.list as? SavedListState.Content)?.words.orEmpty()
 
     // Scaffold ngoài (MainActivity) đã lo inset hệ thống; ở đây chỉ cần chỗ cho snackbar.
@@ -196,7 +205,21 @@ fun SavedScreenContent(
                 .padding(horizontal = 20.dp)
         ) {
             SearchField(state.query, onQueryChange)
-            FilterRow(state.filter, state.counts, onFilterChange)
+            FilterRow(state.filter, state.filterCounts, onFilterChange)
+            if (state.counts.total > 0 || state.decks.isNotEmpty()) {
+                DeckFilterRow(
+                    decks = state.decks,
+                    selectedId = state.deckId,
+                    onSelect = deckActions.onSelect,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) {
+                    TextButton(onClick = { managingDecks = true }) {
+                        Icon(AppIcons.Label, contentDescription = null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (state.decks.isEmpty()) R.string.deck_create_first else R.string.deck_manage))
+                    }
+                }
+            }
             if (StudyRules.canFlashcard(state.counts)) {
                 StudyBar(state.counts, onStudyFlashcard, onStudyQuiz)
             }
@@ -232,10 +255,12 @@ fun SavedScreenContent(
                         items(list.words, key = { it.text }) { word ->
                             WordCard(
                                 word = word,
+                                decks = state.decksOf(word),
                                 onOpen = { onOpenWord(word.text) },
                                 onSpeak = { onSpeak(word.text) },
                                 onToggleFavorite = { onToggleFavorite(word) },
                                 onToggleKnown = { onToggleKnown(word) },
+                                onAssignDecks = { assigningKey = word.text },
                                 onEdit = { editingKey = word.text },
                                 onDelete = { deletingKey = word.text },
                             )
@@ -247,6 +272,16 @@ fun SavedScreenContent(
         }
     }
 
+    if (managingDecks) ManageDecksDialog(state.decks, deckActions, onDismiss = { managingDecks = false })
+    words.firstOrNull { it.text == assigningKey }?.let { word ->
+        AssignDecksDialog(
+            word = word.text,
+            decks = state.decks,
+            current = state.memberships[word.text].orEmpty(),
+            actions = deckActions,
+            onDismiss = { assigningKey = null },
+        )
+    }
     words.firstOrNull { it.text == editingKey }?.let { word ->
         EditWordDialog(
             word = word,
@@ -331,39 +366,6 @@ private fun FilterRow(selected: WordFilter, counts: WordCounts, onFilterChange: 
     }
 }
 
-/** Chip lọc: đang chọn thì nền màu chính chữ trắng, còn lại nền trắng có viền; số đếm nhạt hơn tên. */
-@Composable
-private fun FilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    val textColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier
-            .minimumInteractiveComponentSize()
-            .height(38.dp)
-            .clip(shape)
-            .then(
-                if (selected) {
-                    Modifier.background(MaterialTheme.colorScheme.primary)
-                } else {
-                    Modifier
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                }
-            )
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = textColor)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            "$count",
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 @StringRes
 private fun WordFilter.labelRes(): Int = when (this) {
     WordFilter.ALL -> R.string.filter_all
@@ -372,13 +374,16 @@ private fun WordFilter.labelRes(): Int = when (this) {
     WordFilter.FAVORITE -> R.string.filter_favorite
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WordCard(
     word: Word,
+    decks: List<Deck>,
     onOpen: () -> Unit,
     onSpeak: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleKnown: () -> Unit,
+    onAssignDecks: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -397,6 +402,13 @@ private fun WordCard(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+            IconButton(onClick = onAssignDecks) {
+                Icon(
+                    AppIcons.Label,
+                    contentDescription = stringResource(R.string.deck_assign, word.text),
+                    tint = if (decks.isEmpty()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                )
             }
             IconToggleButton(
                 checked = word.isFavorite,
@@ -421,6 +433,13 @@ private fun WordCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
+        }
+        if (decks.isNotEmpty()) {
+            FlowRow(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) { decks.forEach { Pill(it.name) } }
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             KnownToggle(word.text, word.isKnown, onToggleKnown)

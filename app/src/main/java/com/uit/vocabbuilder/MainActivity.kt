@@ -32,7 +32,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.uit.vocabbuilder.reminder.NotificationPermission
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.backup.BackupRepository
+import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
@@ -98,6 +101,9 @@ class MainActivity : ComponentActivity() {
                         suggestionRepository = app.suggestionRepository,
                         studyStreak = app.studyStreak,
                         quizRepository = app.quizRepository,
+                        deckRepository = app.deckRepository,
+                        backupRepository = app.backupRepository,
+                        progressRepository = app.progressRepository,
                         speaker = app.tts,
                         settingsRepository = app.settingsRepository,
                         onReminderChanged = { ReminderScheduler.reschedule(app, it) },
@@ -122,6 +128,9 @@ internal fun MainContent(
     suggestionRepository: WordSuggestionRepository,
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
+    deckRepository: DeckRepository,
+    backupRepository: BackupRepository,
+    progressRepository: ProgressRepository,
     speaker: Speaker,
     settingsRepository: SettingsRepository,
     onReminderChanged: (AppSettings) -> Unit,
@@ -156,6 +165,9 @@ internal fun MainContent(
                 suggestionRepository = suggestionRepository,
                 studyStreak = studyStreak,
                 quizRepository = quizRepository,
+                deckRepository = deckRepository,
+                backupRepository = backupRepository,
+                progressRepository = progressRepository,
                 speaker = speaker,
                 settingsRepository = settingsRepository,
                 onReminderChanged = onReminderChanged,

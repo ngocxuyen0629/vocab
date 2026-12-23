@@ -56,6 +56,25 @@
     <string name="settings_notifications_blocked">Thông báo của app đang bị tắt nên lời nhắc sẽ không hiện.</string>
     <string name="settings_open_notifications">Mở cài đặt thông báo</string>
 
+    <!-- Sao lưu (S6 #52) -->
+    <string name="backup_title">Sao lưu sổ từ</string>
+    <string name="backup_body">Lưu các từ, yêu thích, lịch ôn và bộ từ ra file để chuyển sang máy khác. JSON giữ đầy đủ nhất, CSV mở được bằng Excel. Lịch sử tra và kết quả trắc nghiệm không nằm trong file.</string>
+    <string name="backup_export_json">Xuất JSON</string>
+    <string name="backup_export_csv">Xuất CSV</string>
+    <string name="backup_import">Nhập từ file</string>
+    <string name="backup_pick_file">Chọn file</string>
+    <string name="backup_duplicates">Nếu từ đã có trong sổ:</string>
+    <string name="backup_skip">Bỏ qua, giữ bản trong sổ</string>
+    <string name="backup_replace">Thay bằng bản trong file (nghĩa, yêu thích, lịch ôn)</string>
+    <string name="backup_exported">Đã xuất %1$d từ ra file.</string>
+    <string name="backup_export_failed">Không ghi được file. Hãy thử lại hoặc chọn nơi lưu khác.</string>
+    <string name="backup_imported">Đã thêm %1$d từ, thay %2$d từ, bỏ qua %3$d từ trùng.</string>
+    <string name="backup_import_failed">Không nhập được file. Sổ từ của bạn vẫn giữ nguyên.</string>
+    <string name="backup_error_format">File này không phải bản sao lưu sổ từ hoặc đã bị hỏng. Sổ từ của bạn vẫn giữ nguyên.</string>
+    <string name="backup_error_version">File này do bản app mới hơn tạo ra. Hãy cập nhật app rồi nhập lại.</string>
+    <string name="backup_error_too_large">File quá lớn để là bản sao lưu sổ từ. Hãy kiểm tra lại file đã chọn.</string>
+    <string name="backup_error_word">Từ thứ %1$d trong file bị thiếu từ, thiếu nghĩa hoặc có giá trị sai. Chưa có từ nào được nhập.</string>
+
     <!-- Word detail -->
     <string name="detail_title">Chi tiết từ</string>
     <string name="detail_back">Quay lại</string>
@@ -140,7 +159,28 @@
     <string name="saved_message_update_failed">Không cập nhật được “%1$s”, vui lòng thử lại</string>
     <string name="saved_message_change_failed">Không đổi được trạng thái của “%1$s”, vui lòng thử lại</string>
 
+    <!-- Bộ từ (S6 #53) -->
+    <string name="deck_all">Mọi bộ</string>
+    <string name="deck_manage">Quản lý bộ</string>
+    <string name="deck_create_first">Tạo bộ từ</string>
+    <string name="deck_assign">Xếp %1$s vào bộ</string>
+    <string name="deck_assign_title">Bộ của “%1$s”</string>
+    <string name="deck_new_name">Tên bộ mới</string>
+    <string name="deck_create">Tạo</string>
+    <string name="deck_rename">Đổi tên bộ %1$s</string>
+    <string name="deck_rename_label">Tên bộ</string>
+    <string name="deck_delete">Xóa bộ %1$s</string>
+    <string name="deck_delete_title">Xóa bộ “%1$s”?</string>
+    <string name="deck_delete_body">Chỉ xóa bộ. Các từ trong bộ vẫn còn trong sổ.</string>
+    <string name="deck_error_invalid">Tên bộ cần từ 1 đến %1$d ký tự.</string>
+    <string name="deck_error_taken">Đã có bộ cùng tên.</string>
+    <string name="deck_error_failed">Không lưu được thay đổi, vui lòng thử lại.</string>
+    <string name="dialog_done">Xong</string>
+
     <!-- Thẻ lật (S4 #16) -->
+    <string name="flashcard_empty_deck_title">Bộ này chưa có từ</string>
+    <string name="flashcard_empty_deck_body">Mở Sổ từ và bấm nút nhãn trên thẻ từ để xếp từ vào bộ.</string>
+    <string name="flashcard_study_all">Học cả sổ</string>
     <string name="flashcard_progress">Thẻ %1$d / %2$d</string>
     <string name="flashcard_tap_to_flip">Chạm để lật thẻ</string>
     <string name="flashcard_side_front">Mặt trước: từ</string>
@@ -212,6 +252,21 @@
     <string name="stats_learning">Chưa nhớ</string>
     <string name="stats_favorite">Yêu thích</string>
     <string name="stats_known_ratio">Đã thuộc %1$d%% số từ trong sổ</string>
+    <!-- Biểu đồ tiến độ (S6 #54) -->
+    <string name="stats_new_words">Từ mới theo tuần</string>
+    <string name="stats_new_words_empty">Chưa lưu từ nào trong 8 tuần gần đây.</string>
+    <string name="stats_axis_week_words">Số từ mới, theo tuần bắt đầu từ ngày (thứ Hai)</string>
+    <string name="stats_boxes">Từ theo hộp ôn</string>
+    <string name="stats_boxes_empty">Lưu vài từ vào sổ để xem lịch ôn.</string>
+    <string name="stats_axis_boxes">Số từ ở từng hộp ôn (0 đến 6)</string>
+    <string name="stats_boxes_help">Hộp càng cao thì từ càng nhớ lâu và càng lâu mới phải ôn lại.</string>
+    <string name="stats_accuracy_over_time">Tỉ lệ đúng theo thời gian</string>
+    <string name="stats_by_day">7 ngày</string>
+    <string name="stats_by_week">8 tuần</string>
+    <string name="stats_accuracy_empty">Chưa làm bài trắc nghiệm nào trong khoảng này.</string>
+    <string name="stats_axis_day_accuracy">Tỉ lệ câu đúng, theo ngày</string>
+    <string name="stats_axis_week_accuracy">Tỉ lệ câu đúng, theo tuần bắt đầu từ ngày (thứ Hai)</string>
+    <string name="stats_no_data">không có dữ liệu</string>
     <string name="stats_quiz">Trắc nghiệm</string>
     <string name="stats_sessions">Bài đã làm</string>
     <string name="stats_accuracy">Tỉ lệ đúng</string>
