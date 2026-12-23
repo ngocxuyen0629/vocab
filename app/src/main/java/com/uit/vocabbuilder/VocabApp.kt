@@ -3,15 +3,18 @@ package com.uit.vocabbuilder
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
+import com.uit.vocabbuilder.data.remote.api.TranslationApi
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.TranslationRepositoryImpl
 import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import com.uit.vocabbuilder.tts.TtsManager
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -33,22 +36,29 @@ class VocabApp : Application() {
     lateinit var tts: TtsManager
         private set
 
-    private val api: DictionaryApi by lazy {
-        // Timeout rõ ràng để mạng treo báo lỗi (LookupError.Network) thay vì chờ vô hạn.
-        val client = OkHttpClient.Builder()
+    // Timeout rõ ràng để mạng treo báo lỗi (LookupError.Network) thay vì chờ vô hạn.
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS)
             .build()
-        Retrofit.Builder()
-            .baseUrl(DictionaryApi.BASE_URL)
-            .client(client)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(DictionaryApi::class.java)
     }
 
+    private fun retrofit(baseUrl: String): Retrofit =
+        Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(httpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+
+    private val api: DictionaryApi by lazy { retrofit(DictionaryApi.BASE_URL).create(DictionaryApi::class.java) }
+
     val dictionaryRepository: DictionaryRepository by lazy { DictionaryRepositoryImpl(api) }
+
+    val translationRepository: TranslationRepository by lazy {
+        TranslationRepositoryImpl(retrofit(TranslationApi.BASE_URL).create(TranslationApi::class.java))
+    }
 
     override fun onCreate() {
         super.onCreate()
