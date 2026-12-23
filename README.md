@@ -8,11 +8,12 @@
   Từ đã tra được lưu đệm để xem lại khi mất mạng; **gợi ý khi gõ** qua [Datamuse API](https://www.datamuse.com/api/).
 - **Phát âm**: Android `TextToSpeech` API; chọn giọng Anh – Mỹ / Anh – Anh và tốc độ đọc.
 - **Sổ từ**: lưu từ vào Room (SQLite) để học offline; tìm kiếm, lọc (tất cả / chưa nhớ / đã biết / yêu thích),
-  sửa nghĩa và ví dụ, xóa, đánh dấu **yêu thích** và **đã biết**.
+  sửa nghĩa và ví dụ, xóa, đánh dấu **yêu thích** và **đã biết**. Xếp từ vào **bộ** (IELTS, công việc...) rồi lọc sổ từ và học thẻ lật theo bộ.
+- **Sao lưu**: xuất sổ từ ra JSON / CSV và nhập lại ở máy khác (Cài đặt → Sao lưu sổ từ).
 - **Thẻ lật** (flashcard): lật thẻ, đánh dấu đã biết / chưa nhớ; ưu tiên từ đến hạn theo **lịch ôn ngắt quãng**
   (Leitner: 1, 2, 4, 8, 16, 32 ngày).
 - **Trắc nghiệm** 4 chế độ: chọn nghĩa, điền từ vào câu ví dụ, nghe rồi gõ, nối từ với nghĩa; chấm điểm, xem lại câu sai; kết quả được lưu lại.
-- **Thống kê**: số từ đã biết, tỉ lệ đúng, từ hay sai, lịch sử từng bài trắc nghiệm.
+- **Thống kê**: số từ đã biết, tỉ lệ đúng, từ hay sai, lịch sử từng bài trắc nghiệm; **biểu đồ** từ mới theo tuần, tỉ lệ đúng theo ngày / tuần, số từ theo hộp ôn.
 - **Từ của ngày**, **chuỗi ngày học** và **nhắc học** hằng ngày (WorkManager, Android 13+ xin quyền thông báo).
 - **Cài đặt**: giọng đọc, giao diện sáng / tối / theo hệ thống, bật tắt và chọn giờ nhắc học.
 - **Màn chào mừng** ở lần mở đầu tiên.

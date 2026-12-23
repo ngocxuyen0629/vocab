@@ -62,6 +62,14 @@ internal object AppIcons {
             "M11.99,18.54l-7.37,-5.73L3,14.07l9,7 9,-7 -1.63,-1.27 -7.38,5.74zM12,16l7.36,-5.73L21,9l-9,-7 -9,7 1.63,1.27L12,16z",
         )
     }
+    val Label: ImageVector by lazy {
+        icon(
+            "Filled.Label",
+            "M17.63,5.84C17.27,5.33 16.67,5 16,5L5,5.01C3.9,5.01 3,5.9 3,7v10c0,1.1 0.9,1.99 2,1.99L16,19" +
+                "c0.67,0 1.27,-0.33 1.63,-0.84L22,12l-4.37,-6.16z",
+            autoMirror = true,
+        )
+    }
     val CheckBox: ImageVector by lazy {
         icon(
             "Filled.CheckBox",

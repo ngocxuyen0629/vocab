@@ -64,7 +64,7 @@ import java.util.Locale
 private const val SAMPLE = "Hello, nice to meet you."
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, speaker: Speaker, onBack: () -> Unit) {
+fun SettingsScreen(vm: SettingsViewModel, backupVm: BackupViewModel, speaker: Speaker, onBack: () -> Unit) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var canNotify by remember { mutableStateOf(ReminderNotifier.canNotify(context)) }
@@ -99,6 +99,7 @@ fun SettingsScreen(vm: SettingsViewModel, speaker: Speaker, onBack: () -> Unit) 
             }
             context.startActivity(intent)
         },
+        backup = { BackupSection(backupVm) },
     )
 }
 
@@ -114,6 +115,7 @@ fun SettingsScreenContent(
     onReminder: (Boolean) -> Unit,
     onReminderTime: (hour: Int, minute: Int) -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    backup: @Composable () -> Unit = {},
 ) {
     var pickTime by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -188,6 +190,7 @@ fun SettingsScreenContent(
                     }
                 }
             }
+            backup()
         }
     }
     if (pickTime) {
@@ -205,7 +208,7 @@ fun SettingsScreenContent(
 
 /** Nhóm lựa chọn chỉ chọn được một; cả dòng bấm được. */
 @Composable
-private fun <T> Choices(title: String?, options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) {
+internal fun <T> Choices(title: String?, options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) {
     if (title != null) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
     }
@@ -268,6 +271,8 @@ private val ThemeMode.labelRes: Int
 @Composable
 private fun SettingsPreview() {
     VocabBuilderTheme {
-        SettingsScreenContent(AppSettings(), canNotify = false, {}, {}, {}, {}, {}, {}, { _, _ -> }, {})
+        SettingsScreenContent(AppSettings(), canNotify = false, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}) {
+            BackupSectionContent(BackupUiState.Idle, {}, {}, {})
+        }
     }
 }
