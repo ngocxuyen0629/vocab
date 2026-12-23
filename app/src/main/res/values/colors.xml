@@ -3,4 +3,8 @@
     <color name="ic_launcher_background">#F1EAFF</color>
     <!-- Nền cửa sổ trước khi Compose vẽ (khớp đầu gradient nền), tránh chớp trắng. -->
     <color name="window_background">#F1EAFF</color>
+    <!-- Widget Từ của ngày -->
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#1D2733</color>
+    <color name="widget_label">#5F6B79</color>
 </resources>
