@@ -1,20 +1,20 @@
 package com.uit.vocabbuilder.tts
 
+import android.speech.tts.TextToSpeech
+import androidx.test.core.app.ApplicationProvider
 import com.uit.vocabbuilder.domain.SpeechStatus
 import com.uit.vocabbuilder.domain.settings.Accent
 import com.uit.vocabbuilder.domain.settings.AppSettings
-import android.speech.tts.TextToSpeech
-import androidx.test.core.app.ApplicationProvider
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
-import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowTextToSpeech
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class TtsManagerTest {

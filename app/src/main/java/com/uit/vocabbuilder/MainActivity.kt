@@ -1,19 +1,12 @@
 package com.uit.vocabbuilder
 
-import com.uit.vocabbuilder.reminder.ReminderScheduler
-import com.uit.vocabbuilder.domain.settings.AppSettings
-import com.uit.vocabbuilder.domain.settings.SettingsRepository
-import com.uit.vocabbuilder.domain.settings.ThemeMode
-import com.uit.vocabbuilder.ui.theme.isDark
-import androidx.compose.runtime.SideEffect
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -26,31 +19,38 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.uit.vocabbuilder.reminder.NotificationPermission
 import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
+import com.uit.vocabbuilder.domain.settings.ThemeMode
 import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.reminder.NotificationPermission
+import com.uit.vocabbuilder.reminder.ReminderScheduler
+import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
-import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import com.uit.vocabbuilder.ui.theme.isDark
 import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
 import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
-import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

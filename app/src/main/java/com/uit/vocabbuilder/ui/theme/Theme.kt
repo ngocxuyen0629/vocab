@@ -1,6 +1,5 @@
 package com.uit.vocabbuilder.ui.theme
 
-import com.uit.vocabbuilder.domain.settings.ThemeMode
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.uit.vocabbuilder.domain.settings.ThemeMode
 
 internal val LightColorScheme = lightColorScheme(
     primary = BluePrimary,
