@@ -4,12 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.PillButton
+import com.uit.vocabbuilder.ui.common.screenEdges
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 /**
@@ -42,7 +44,7 @@ fun WelcomeScreen(onStart: () -> Unit, onContinue: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding(),
+                .windowInsetsPadding(WindowInsets.screenEdges),
         ) {
             KitHeader {
                 Column(

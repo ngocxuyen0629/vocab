@@ -6,10 +6,13 @@ import com.uit.vocabbuilder.domain.model.QuizSession
 import com.uit.vocabbuilder.domain.model.QuizSessionDetail
 import com.uit.vocabbuilder.domain.model.QuizStats
 import com.uit.vocabbuilder.domain.model.SaveQuizResult
+import com.uit.vocabbuilder.domain.model.StudyProgress
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordQuizStats
+import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
+import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,6 +74,15 @@ class StatisticsViewModelTest {
         ),
     )
 
+    private val progress = object : ProgressRepository {
+        override val progress = MutableStateFlow(StudyProgress(wordsByBox = listOf(1, 1)))
+    }
+    private var streakDays = 3
+    private val streak = object : StudyStreak {
+        override fun current() = streakDays
+        override fun recordStudy() = Unit
+    }
+
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
 
@@ -85,7 +97,7 @@ class StatisticsViewModelTest {
         val words = FakeSavedWordRepository(
             listOf(Word("apple", null, null, "a fruit", null, isKnown = true), Word("cat", null, null, "an animal", null)),
         )
-        val vm = StatisticsViewModel(words, FakeQuizRepository(listOf(session)))
+        val vm = StatisticsViewModel(words, FakeQuizRepository(listOf(session)), progress, streak)
         assertTrue(vm.state.value.loading)
         collect(vm)
         advanceUntilIdle()
@@ -98,11 +110,18 @@ class StatisticsViewModelTest {
         assertEquals(0.5f, s.stats.accuracy)
         assertEquals(listOf("cat"), s.weakWords.map { it.text })
         assertEquals(listOf(7L), s.sessions.map { it.id })
+        assertEquals(listOf(1, 1), s.progress.wordsByBox)
+        assertEquals(3, s.streakDays)
+
+        streakDays = 4
+        vm.refreshStreak()
+        advanceUntilIdle()
+        assertEquals(4, vm.state.value.streakDays)
     }
 
     @Test
     fun `clearing history empties stats and sessions`() = runTest(dispatcher) {
-        val vm = StatisticsViewModel(FakeSavedWordRepository(), FakeQuizRepository(listOf(session)))
+        val vm = StatisticsViewModel(FakeSavedWordRepository(), FakeQuizRepository(listOf(session)), progress)
         collect(vm)
         advanceUntilIdle()
 

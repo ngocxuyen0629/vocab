@@ -3,7 +3,6 @@ package com.uit.vocabbuilder.ui.quiz
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.uit.vocabbuilder.domain.model.QuizAnswerInput
-import com.uit.vocabbuilder.domain.model.SaveQuizResult
 import com.uit.vocabbuilder.domain.model.WordFilter
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
@@ -33,7 +32,6 @@ sealed interface QuizState {
         val answers: List<QuizAnswerInput> = emptyList(),
     ) : QuizState {
         val question: QuizQuestion get() = questions[index]
-        val correctCount: Int get() = answers.count { it.chosenAnswer == it.correctAnswer }
         val isLast: Boolean get() = index == questions.lastIndex
     }
 
@@ -117,14 +115,7 @@ class QuizViewModel(
         }
         _state.value = QuizState.Saving
         viewModelScope.launch {
-            val result = quiz.saveSession(startedAt, state.answers)
-            streak.recordStudy()
-            _state.value = QuizState.Finished(
-                correct = state.correctCount,
-                total = state.answers.size,
-                wrong = state.answers.filter { it.chosenAnswer != it.correctAnswer },
-                saved = result is SaveQuizResult.Saved,
-            )
+            _state.value = finishQuiz(quiz, streak, startedAt, state.answers)
         }
     }
 

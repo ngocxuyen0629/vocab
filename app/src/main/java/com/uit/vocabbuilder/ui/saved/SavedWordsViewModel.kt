@@ -2,9 +2,12 @@ package com.uit.vocabbuilder.ui.saved
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.uit.vocabbuilder.domain.model.Deck
+import com.uit.vocabbuilder.domain.model.DeckResult
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
+import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +15,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -50,14 +55,34 @@ sealed interface SavedMessage {
 data class SavedUiState(
     val query: String = "",
     val filter: WordFilter = WordFilter.ALL,
+    /** Số từ của cả sổ. */
     val counts: WordCounts = WordCounts(),
+    /** Số từ hiện trên chip lọc: của bộ đang chọn, hoặc bằng [counts] nếu không chọn bộ. */
+    val filterCounts: WordCounts = counts,
+    val decks: List<Deck> = emptyList(),
+    /** Bộ đang lọc; null là mọi bộ. */
+    val deckId: Long? = null,
+    /** Từ -> id các bộ chứa nó. */
+    val memberships: Map<String, Set<Long>> = emptyMap(),
     val list: SavedListState = SavedListState.Loading,
     val message: SavedMessage? = null,
-)
+) {
+    fun decksOf(word: Word): List<Deck> {
+        val ids = memberships[word.text] ?: return emptyList()
+        return decks.filter { it.id in ids }
+    }
+}
 
-/** Màn Đã lưu (sổ từ): tìm kiếm, lọc, sửa, xóa, đánh dấu yêu thích / đã biết. */
+/** Màn Đã lưu (sổ từ): tìm kiếm, lọc, sửa, xóa, đánh dấu yêu thích / đã biết, chia bộ. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class SavedWordsViewModel(private val repo: SavedWordRepository) : ViewModel() {
+class SavedWordsViewModel(
+    private val repo: SavedWordRepository,
+    private val deckRepo: DeckRepository,
+) : ViewModel() {
+
+    private data class Criteria(val query: String, val filter: WordFilter, val deckId: Long?)
+    private data class DeckInfo(val decks: List<Deck>, val memberships: Map<String, Set<Long>>)
+    private data class Counts(val all: WordCounts, val inScope: WordCounts)
 
     private val _query = MutableStateFlow("")
 
@@ -67,17 +92,37 @@ class SavedWordsViewModel(private val repo: SavedWordRepository) : ViewModel() {
     private val filter = MutableStateFlow(WordFilter.ALL)
     private val message = MutableStateFlow<SavedMessage?>(null)
 
-    private val results = combine(_query, filter) { q, f -> q to f }
-        .flatMapLatest { (q, f) -> repo.search(q, f) }
+    private val pickedDeck = MutableStateFlow<Long?>(null)
+
+    /** Bộ đang chọn mà vừa bị xóa thì coi như chọn mọi bộ. */
+    private val deckId = combine(pickedDeck, deckRepo.decks) { id, decks -> id?.takeIf { decks.any { d -> d.id == it } } }
+        .distinctUntilChanged()
+
+    private val criteria = combine(_query, filter, deckId, ::Criteria)
+    private val results = criteria.flatMapLatest { repo.search(it.query, it.filter, it.deckId) }
+    private val counts = deckId.flatMapLatest { id ->
+        if (id == null) repo.counts.map { Counts(it, it) } else combine(repo.counts, repo.countsInDeck(id), ::Counts)
+    }
+    private val deckInfo = combine(deckRepo.decks, deckRepo.memberships, ::DeckInfo)
 
     val state: StateFlow<SavedUiState> =
-        combine(_query, filter, repo.counts, results, message) { q, f, counts, words, msg ->
+        combine(criteria, counts, results, deckInfo, message) { by, counts, words, info, msg ->
             val list = when {
                 words.isNotEmpty() -> SavedListState.Content(words)
-                counts.total == 0 -> SavedListState.NoWords
+                counts.all.total == 0 -> SavedListState.NoWords
                 else -> SavedListState.NoMatches
             }
-            SavedUiState(query = q, filter = f, counts = counts, list = list, message = msg)
+            SavedUiState(
+                query = by.query,
+                filter = by.filter,
+                counts = counts.all,
+                filterCounts = counts.inScope,
+                decks = info.decks,
+                deckId = by.deckId,
+                memberships = info.memberships,
+                list = list,
+                message = msg,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SavedUiState())
 
     fun onQueryChange(value: String) {
@@ -88,8 +133,26 @@ class SavedWordsViewModel(private val repo: SavedWordRepository) : ViewModel() {
         filter.value = value
     }
 
+    /** null là mọi bộ. */
+    fun onDeckChange(id: Long?) {
+        pickedDeck.value = id
+    }
+
+    suspend fun createDeck(name: String): DeckResult = deckRepo.create(name)
+
+    suspend fun renameDeck(id: Long, name: String): DeckResult = deckRepo.rename(id, name)
+
+    suspend fun deleteDeck(id: Long): Boolean = deckRepo.delete(id)
+
+    fun setDecks(word: String, deckIds: Set<Long>) {
+        viewModelScope.launch {
+            if (!deckRepo.setDecks(word, deckIds)) message.value = SavedMessage.ChangeFailed(word)
+        }
+    }
+
     fun clearFilters() {
         _query.value = ""
+        pickedDeck.value = null
         filter.value = WordFilter.ALL
     }
 

@@ -170,4 +170,41 @@ class FlashcardViewModelTest {
         advanceUntilIdle()
         assertEquals(1, recorded)
     }
+
+    @Test
+    fun `picking a deck restarts with its words only, and deleting it goes back to all`() = runTest(dispatcher) {
+        val decks = kotlinx.coroutines.flow.MutableStateFlow(
+            listOf(com.uit.vocabbuilder.domain.model.Deck(1, "IELTS", 1), com.uit.vocabbuilder.domain.model.Deck(2, "Trống")),
+        )
+        val repo = FakeSavedWordRepository(listOf(apple, cat)).apply { deckTexts = mapOf(1L to setOf(cat.text)) }
+        val vm = FlashcardViewModel(repo, deckSource = decks)
+        advanceUntilIdle()
+
+        vm.selectDeck(1)
+        advanceUntilIdle()
+        assertEquals(listOf(cat), (vm.state.value as FlashcardState.Studying).cards)
+
+        vm.selectDeck(2)
+        advanceUntilIdle()
+        assertEquals(FlashcardState.Empty(WordFilter.ALL, deckId = 2), vm.state.value)
+
+        decks.value = emptyList()
+        advanceUntilIdle()
+        assertEquals(null, vm.deckId.value)
+        assertEquals(2, (vm.state.value as FlashcardState.Studying).cards.size)
+    }
+
+    @Test
+    fun `switching deck while a card is being saved does not bring the old round back`() = runTest(dispatcher) {
+        val repo = FakeSavedWordRepository(listOf(apple, cat)).apply { deckTexts = mapOf(1L to setOf(cat.text)) }
+        val vm = FlashcardViewModel(repo)
+        advanceUntilIdle()
+        vm.flip()
+        vm.mark(true)
+        vm.selectDeck(1)
+        advanceUntilIdle()
+        val s = vm.state.value as FlashcardState.Studying
+        assertEquals(listOf(cat.text), s.cards.map { it.text })
+        assertEquals(0, s.index)
+    }
 }

@@ -3,6 +3,8 @@ package com.uit.vocabbuilder.ui.saved
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.WordFilter
+import com.uit.vocabbuilder.domain.model.Deck
+import com.uit.vocabbuilder.ui.FakeDeckRepository
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,7 +47,7 @@ class SavedWordsViewModelTest {
 
     @Test
     fun `starts loading then shows all words with counts`() = runTest(dispatcher) {
-        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple, pineapple, cat)))
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple, pineapple, cat)), FakeDeckRepository())
         assertEquals(SavedListState.Loading, vm.state.value.list)
 
         subscribe(vm)
@@ -56,7 +58,7 @@ class SavedWordsViewModelTest {
 
     @Test
     fun `empty notebook shows no words state`() = runTest(dispatcher) {
-        val vm = SavedWordsViewModel(FakeSavedWordRepository())
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(), FakeDeckRepository())
         subscribe(vm)
         advanceUntilIdle()
         assertEquals(SavedListState.NoWords, vm.state.value.list)
@@ -70,7 +72,7 @@ class SavedWordsViewModelTest {
     @Test
     fun `query and filter narrow the list and are passed to the repository`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple, pineapple, cat))
-        val vm = SavedWordsViewModel(repo)
+        val vm = SavedWordsViewModel(repo, FakeDeckRepository())
         subscribe(vm)
 
         vm.onQueryChange("apple")
@@ -96,7 +98,7 @@ class SavedWordsViewModelTest {
     @Test
     fun `toggles favorite and known status`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple))
-        val vm = SavedWordsViewModel(repo)
+        val vm = SavedWordsViewModel(repo, FakeDeckRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -117,7 +119,7 @@ class SavedWordsViewModelTest {
     @Test
     fun `known change that leaves the filter is reported and can be undone`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple, pineapple))
-        val vm = SavedWordsViewModel(repo)
+        val vm = SavedWordsViewModel(repo, FakeDeckRepository())
         subscribe(vm)
         vm.onFilterChange(WordFilter.LEARNING)
         advanceUntilIdle()
@@ -139,7 +141,7 @@ class SavedWordsViewModelTest {
 
     @Test
     fun `undo decision uses the filter at click time`() = runTest(dispatcher) {
-        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple)))
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple)), FakeDeckRepository())
         subscribe(vm)
         vm.onFilterChange(WordFilter.LEARNING)
         advanceUntilIdle()
@@ -153,7 +155,7 @@ class SavedWordsViewModelTest {
 
     @Test
     fun `clearing an old message keeps a newer one`() = runTest(dispatcher) {
-        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple, pineapple)))
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple, pineapple)), FakeDeckRepository())
         subscribe(vm)
         vm.onFilterChange(WordFilter.LEARNING)
         advanceUntilIdle()
@@ -174,7 +176,7 @@ class SavedWordsViewModelTest {
     @Test
     fun `failed status change is reported`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple), failWrites = true)
-        val vm = SavedWordsViewModel(repo)
+        val vm = SavedWordsViewModel(repo, FakeDeckRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -190,7 +192,7 @@ class SavedWordsViewModelTest {
     @Test
     fun `update edits definition and reports result`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple))
-        val vm = SavedWordsViewModel(repo)
+        val vm = SavedWordsViewModel(repo, FakeDeckRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -209,7 +211,7 @@ class SavedWordsViewModelTest {
     @Test
     fun `delete removes word and last delete shows empty state`() = runTest(dispatcher) {
         val repo = FakeSavedWordRepository(listOf(apple))
-        val vm = SavedWordsViewModel(repo)
+        val vm = SavedWordsViewModel(repo, FakeDeckRepository())
         subscribe(vm)
         advanceUntilIdle()
 
@@ -221,5 +223,37 @@ class SavedWordsViewModelTest {
         vm.delete(apple)
         advanceUntilIdle()
         assertEquals(SavedMessage.DeleteFailed("apple"), vm.state.value.message)
+    }
+
+    @Test
+    fun `choosing a deck filters the list and the chip counts but not the notebook total`() = runTest(dispatcher) {
+        val words = FakeSavedWordRepository(listOf(apple, pineapple, cat)).apply { deckTexts = mapOf(1L to setOf(cat.text)) }
+        val decks = FakeDeckRepository(listOf(Deck(1, "IELTS", 1)))
+        val vm = SavedWordsViewModel(words, decks)
+        subscribe(vm)
+        vm.setDecks(cat.text, setOf(1))
+        vm.onDeckChange(1)
+        advanceUntilIdle()
+
+        val s = vm.state.value
+        assertEquals(SavedListState.Content(listOf(cat)), s.list)
+        assertEquals(3, s.counts.total)
+        assertEquals(1, s.filterCounts.total)
+        assertEquals(listOf("IELTS"), s.decksOf(cat).map { it.name })
+
+        // Xóa bộ đang chọn thì quay về mọi bộ.
+        vm.deleteDeck(1)
+        advanceUntilIdle()
+        assertEquals(null, vm.state.value.deckId)
+        assertEquals(3, vm.state.value.filterCounts.total)
+    }
+
+    @Test
+    fun `failing to assign decks shows a message`() = runTest(dispatcher) {
+        val vm = SavedWordsViewModel(FakeSavedWordRepository(listOf(apple)), FakeDeckRepository(failWrites = true))
+        subscribe(vm)
+        vm.setDecks(apple.text, setOf(1))
+        advanceUntilIdle()
+        assertEquals(SavedMessage.ChangeFailed(apple.text), vm.state.value.message)
     }
 }
