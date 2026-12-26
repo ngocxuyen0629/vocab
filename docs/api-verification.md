@@ -37,7 +37,7 @@ Timeout cấu hình trong `VocabApp`: connect 10 giây, read 15 giây, toàn b�
 
 Khi tra lỗi `Network`/`Server`/`Unknown` mà từ đã lưu, `WordDetailViewModel.offlineFallback` hiện bản đã lưu trong Room; `NotFound` giữ nguyên lỗi.
 
-`MalformedJsonException` và `EOFException` đều là `IOException` nên phải bắt trước nhánh mất mạng; trang đăng nhập wifi trả 200 nhờ đó không còn bị báo là lỗi mạng.
+`MalformedJsonException` và `EOFException` đều là `IOException` nên phải bắt trước nhánh mất mạng; máy chủ hoặc proxy trả về không phải JSON nhờ đó không còn bị báo là lỗi mạng. Trang đăng nhập wifi thường vẫn ra `Network`, vì API dùng HTTPS nên lỗi ở bước chứng chỉ.
 
 ## 3. Kiểm thử
 

@@ -28,7 +28,7 @@ class DictionaryRepositoryImpl(private val api: DictionaryApi) : DictionaryRepos
         } catch (e: HttpException) {
             LookupResult.Failed(if (e.code() == 404) LookupError.NotFound else LookupError.Server(e.code()))
         } catch (e: MalformedJsonException) {
-            // Là IOException nhưng mạng vẫn thông: máy chủ (hoặc trang đăng nhập wifi) trả về không phải JSON.
+            // Là IOException nhưng mạng vẫn thông: máy chủ hoặc proxy trả về không phải JSON.
             LookupResult.Failed(LookupError.Unknown)
         } catch (e: EOFException) {
             // JSON bị cắt giữa chừng.
