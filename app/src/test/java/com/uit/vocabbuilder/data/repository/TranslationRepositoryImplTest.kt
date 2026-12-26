@@ -152,7 +152,7 @@ class TranslationRepositoryImplTest {
     }
 
     @Test
-    fun higherQualityMatchWins_andSystemPlaceholdersAreSkipped() = runTest {
+    fun meaningsAreRankedByMatch_andSystemPlaceholdersAreSkipped() = runTest {
         val api = FakeApi {
             withMatches(
                 "ký hiệu &amp; (và)",
@@ -162,7 +162,7 @@ class TranslationRepositoryImplTest {
                 match("ampersand", ".", quality = 74, score = 1.0),
             )
         }
-        assertEquals(TranslationResult.Found("dấu và"), repo(api).toVietnamese("ampersand"))
+        assertEquals(TranslationResult.Found("ký hiệu & (và); dấu và"), repo(api).toVietnamese("ampersand"))
     }
 
     @Test
@@ -178,8 +178,22 @@ class TranslationRepositoryImplTest {
                 match("bank", "rác", quality = 0, score = 1.0),
             )
         }
-        // Trùng nghĩa chỉ khác hoa/thường chỉ hiện một lần, mục chất lượng 0 bị loại, tối đa 3 nghĩa.
-        assertEquals(TranslationResult.Found("góc lượn; Ngân hàng; bờ sông"), repo(api).toVietnamese("bank"))
+        // Trùng nghĩa chỉ khác hoa/thường chỉ hiện một lần, tối đa 3 nghĩa, xếp theo độ khớp rồi chất lượng.
+        assertEquals(TranslationResult.Found("góc lượn; rác; Ngân hàng"), repo(api).toVietnamese("bank"))
+    }
+
+    @Test
+    fun correctMeaningRatedZeroQuality_isKeptAndOrderedByMatch() = runTest {
+        // Dữ liệu thật của MyMemory cho "curious".
+        val api = FakeApi {
+            withMatches(
+                "tò mò",
+                match("curious", "kén chọn", quality = 100, score = 0.98),
+                match("curious", "tò mò", quality = 0, score = 1.0),
+                match("curious", "tò mò", quality = 0, score = 0.99),
+            )
+        }
+        assertEquals(TranslationResult.Found("tò mò; kén chọn"), repo(api).toVietnamese("curious"))
     }
 
     @Test

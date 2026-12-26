@@ -47,21 +47,18 @@ class TranslationRepositoryImpl(
             .mapNotNull { m -> clean(m.translation)?.let { it to m } }
             // Chỉ so phần chữ: "} Book;", "Karaoke?" vẫn là chính từ đang tra, không phải bản dịch.
             .filter { (text, _) -> letters(text) != letters(key) }
-        val ranked = candidates.sortedWith(
-            compareByDescending<Pair<String, TranslationMatchDto>> { it.second.quality.number() }
-                .thenByDescending { it.second.match.number() }
-                .thenByDescending { it.second.usageCount.number() },
-        )
-        if (ranked.isNotEmpty()) {
-            // Chỉ lấy những mục có chất lượng gần mục tốt nhất, để điểm 0 không lọt vào cạnh nghĩa tốt.
-            val floor = ranked.first().second.quality.number() - QUALITY_WINDOW
-            val meanings = ranked
-                .filter { it.second.quality.number() >= floor }
-                .map { it.first }
-                .distinctBy { letters(it) }
-                .take(MAX_MEANINGS)
-            return TranslationResult.Found(meanings.joinToString("; "))
-        }
+        // MyMemory hay chấm `quality` 0 cho cả nghĩa đúng ("curious": "tò mò") nên không loại theo điểm này,
+        // chỉ dùng để xếp thứ tự khi độ khớp `match` bằng nhau.
+        val meanings = candidates
+            .sortedWith(
+                compareByDescending<Pair<String, TranslationMatchDto>> { it.second.match.number() }
+                    .thenByDescending { it.second.quality.number() }
+                    .thenByDescending { it.second.usageCount.number() },
+            )
+            .map { it.first }
+            .distinctBy { letters(it) }
+            .take(MAX_MEANINGS)
+        if (meanings.isNotEmpty()) return TranslationResult.Found(meanings.joinToString("; "))
 
         // Không có `matches` (định dạng cũ) thì dùng bản dịch chính nếu nó sạch.
         if (dto.matches.isNullOrEmpty()) {
@@ -94,7 +91,6 @@ class TranslationRepositoryImpl(
     private companion object {
         const val MEMO_LIMIT = 100
         const val MAX_MEANINGS = 3
-        const val QUALITY_WINDOW = 10.0
         const val EDGE_PUNCTUATION_CHARS = ".,;:!?…\"'“”‘’-–—"
         val EDGE_PUNCTUATION = EDGE_PUNCTUATION_CHARS.toSet()
 
