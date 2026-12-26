@@ -55,7 +55,9 @@ class TranslationRepositoryImpl(
                     .thenByDescending { it.second.quality.number() }
                     .thenByDescending { it.second.usageCount.number() },
             )
-            .map { it.first }
+            // Một mục có thể chứa sẵn nhiều nghĩa ("sách; ghi chép"): tách ra rồi mới loại trùng.
+            .flatMap { (text, _) -> text.split(';').mapNotNull(::clean) }
+            .filter { letters(it) != letters(key) }
             .distinctBy { letters(it) }
             .take(MAX_MEANINGS)
         if (meanings.isNotEmpty()) return TranslationResult.Found(meanings.joinToString("; "))

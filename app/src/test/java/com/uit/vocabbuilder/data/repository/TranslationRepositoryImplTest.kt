@@ -197,6 +197,19 @@ class TranslationRepositoryImplTest {
     }
 
     @Test
+    fun meaningsAlreadyJoinedInOneMatch_areSplitBeforeRemovingDuplicates() = runTest {
+        val api = FakeApi {
+            withMatches(
+                "sách; ghi chép",
+                match("book", "sách; ghi chép", score = 1.0),
+                match("book", "Sách", score = 0.99),
+                match("book", "đặt chỗ; Book", score = 0.98),
+            )
+        }
+        assertEquals(TranslationResult.Found("sách; ghi chép; đặt chỗ"), repo(api).toVietnamese("book"))
+    }
+
+    @Test
     fun edgePunctuationIsIgnored_soAnEchoedWordHasNoTranslation() = runTest {
         val api = FakeApi { withMatches("Karaoke?", match("karaoke", "Karaoke?", score = 1.0)) }
         assertEquals(TranslationResult.NoTranslation, repo(api).toVietnamese("karaoke"))
