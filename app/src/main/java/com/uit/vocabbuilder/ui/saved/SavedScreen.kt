@@ -59,7 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -110,15 +110,15 @@ fun SavedScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
         val undoable = message is SavedMessage.KnownChanged
         try {
             val result = snackbar.showSnackbar(
-                message = context.getString(message.textRes(), message.word),
-                actionLabel = if (undoable) context.getString(R.string.saved_undo) else null,
+                message = resources.getString(message.textRes(), message.word),
+                actionLabel = if (undoable) resources.getString(R.string.saved_undo) else null,
                 // Có actionLabel thì M3 mặc định Indefinite (không tự tắt); Long đủ thời gian để bấm Hoàn tác.
                 duration = if (undoable) SnackbarDuration.Long else SnackbarDuration.Short,
             )

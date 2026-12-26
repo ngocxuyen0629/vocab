@@ -32,7 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -64,7 +64,7 @@ fun FlashcardScreen(vm: FlashcardViewModel, speaker: Speaker, onSearchWords: () 
     val decks by vm.decks.collectAsStateWithLifecycle()
     val deckId by vm.deckId.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
 
     LifecycleResumeEffect(Unit) {
         vm.refreshIfEmpty()
@@ -74,7 +74,7 @@ fun FlashcardScreen(vm: FlashcardViewModel, speaker: Speaker, onSearchWords: () 
     LaunchedEffect(saveFailed) {
         if (!saveFailed) return@LaunchedEffect
         try {
-            snackbar.showSnackbar(context.getString(R.string.flashcard_save_failed))
+            snackbar.showSnackbar(resources.getString(R.string.flashcard_save_failed))
         } finally {
             vm.onSaveFailedShown()
         }
