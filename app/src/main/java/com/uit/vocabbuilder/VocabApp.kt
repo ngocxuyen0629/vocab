@@ -4,16 +4,22 @@ import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
 import com.uit.vocabbuilder.data.remote.api.SuggestionApi
+import com.uit.vocabbuilder.data.repository.BackupRepositoryImpl
 import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
+import com.uit.vocabbuilder.data.repository.DeckRepositoryImpl
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
 import com.uit.vocabbuilder.data.repository.PrefsSettingsRepository
 import com.uit.vocabbuilder.data.repository.PrefsStudyStreak
+import com.uit.vocabbuilder.data.repository.ProgressRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
 import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.data.repository.WordSuggestionRepositoryImpl
+import com.uit.vocabbuilder.domain.backup.BackupRepository
+import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
@@ -42,6 +48,12 @@ class VocabApp : Application() {
     lateinit var searchHistoryRepository: SearchHistoryRepository
         private set
     lateinit var quizRepository: QuizRepository
+        private set
+    lateinit var deckRepository: DeckRepository
+        private set
+    lateinit var backupRepository: BackupRepository
+        private set
+    lateinit var progressRepository: ProgressRepository
         private set
     lateinit var tts: TtsManager
         private set
@@ -83,6 +95,9 @@ class VocabApp : Application() {
         savedWordRepository = SavedWordRepositoryImpl(db.wordDao())
         searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao())
         quizRepository = QuizRepositoryImpl(db.quizDao())
+        deckRepository = DeckRepositoryImpl(db.deckDao())
+        backupRepository = BackupRepositoryImpl(db.backupDao())
+        progressRepository = ProgressRepositoryImpl(db.progressDao())
         settingsRepository = PrefsSettingsRepository(getSharedPreferences("settings", MODE_PRIVATE))
         tts = TtsManager(this) { settingsRepository.settings.value }
         ReminderScheduler.ensureScheduled(this, settingsRepository.settings.value)

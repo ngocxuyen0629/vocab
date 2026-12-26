@@ -26,7 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-private class FakeQuizRepository(var fail: Boolean = false) : QuizRepository {
+internal class FakeQuizRepository(var fail: Boolean = false) : QuizRepository {
     val saved = mutableListOf<Pair<Long, List<QuizAnswerInput>>>()
 
     override suspend fun saveSession(startedAt: Long, answers: List<QuizAnswerInput>): SaveQuizResult {

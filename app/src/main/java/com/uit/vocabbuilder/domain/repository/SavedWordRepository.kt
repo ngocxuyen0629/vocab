@@ -29,12 +29,16 @@ interface SavedWordRepository {
 
     /**
      * Từ đã lưu có chứa [query] (không phân biệt hoa thường; rỗng là tất cả) và khớp [filter].
+     * [deckId] khác null thì chỉ lấy từ trong bộ đó (S6 #53).
      * Từ bắt đầu bằng [query] đứng trước, sau đó mới nhất trước.
      */
-    fun search(query: String = "", filter: WordFilter = WordFilter.ALL): Flow<List<Word>>
+    fun search(query: String = "", filter: WordFilter = WordFilter.ALL, deckId: Long? = null): Flow<List<Word>>
 
     /** Số từ theo từng bộ lọc; tự cập nhật khi lưu/xóa/đổi trạng thái. */
     val counts: Flow<WordCounts>
+
+    /** Như [counts] nhưng chỉ tính từ trong một bộ (S6 #53). */
+    fun countsInDeck(deckId: Long): Flow<WordCounts>
 
     /**
      * Sửa nghĩa và ví dụ của một từ đã lưu; khóa [text] không đổi nên không thể tạo trùng.
@@ -53,13 +57,13 @@ interface SavedWordRepository {
      * Ảnh chụp tối đa [limit] từ khớp [filter], thứ tự ngẫu nhiên, để bắt đầu một lượt Flashcard/Quiz.
      * Là hàm suspend (không phải Flow) để lượt học không bị xáo lại khi DB đổi giữa chừng.
      */
-    suspend fun studyWords(filter: WordFilter = WordFilter.ALL, limit: Int = 20): List<Word>
+    suspend fun studyWords(filter: WordFilter = WordFilter.ALL, limit: Int = 20, deckId: Long? = null): List<Word>
 
     /**
      * Tối đa [limit] từ đã đến hạn ôn tập, hạn cũ nhất trước (từ mới lưu đến hạn ngay).
      * Là ảnh chụp một lần như [studyWords].
      */
-    suspend fun dueWords(limit: Int = 20): List<Word>
+    suspend fun dueWords(limit: Int = 20, deckId: Long? = null): List<Word>
 
     /** Số từ đang đến hạn ôn, tính theo thời điểm gọi hàm; tự cập nhật khi sổ từ đổi. */
     fun dueCount(): Flow<Int>

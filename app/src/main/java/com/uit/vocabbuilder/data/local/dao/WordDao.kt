@@ -37,22 +37,31 @@ interface WordDao {
 
     /**
      * Tìm theo từ và lọc trong một câu truy vấn. [contains]/[prefix] là mẫu LIKE đã escape bằng '\'.
-     * [favoriteOnly] = true chỉ lấy từ yêu thích; [known] = null là không lọc theo trạng thái học.
+     * [favoriteOnly] = true chỉ lấy từ yêu thích; [known] = null là không lọc theo trạng thái học;
+     * [deckId] = null là không lọc theo bộ (cùng ý nghĩa ở các truy vấn bên dưới).
      */
     @Query(
         "SELECT * FROM saved_words " +
             "WHERE word LIKE :contains ESCAPE '\\' " +
             "AND (:favoriteOnly = 0 OR isFavorite = 1) " +
             "AND (:known IS NULL OR isKnown = :known) " +
+            "AND (:deckId IS NULL OR id IN (SELECT wordId FROM deck_words WHERE deckId = :deckId)) " +
             "ORDER BY CASE WHEN word LIKE :prefix ESCAPE '\\' THEN 0 ELSE 1 END, createdAt DESC",
     )
-    fun search(contains: String, prefix: String, favoriteOnly: Boolean, known: Boolean?): Flow<List<SavedWord>>
+    fun search(
+        contains: String,
+        prefix: String,
+        favoriteOnly: Boolean,
+        known: Boolean?,
+        deckId: Long? = null,
+    ): Flow<List<SavedWord>>
 
     @Query(
         "SELECT COUNT(*) AS total, COALESCE(SUM(isKnown), 0) AS known, " +
-            "COALESCE(SUM(isFavorite), 0) AS favorite FROM saved_words",
+            "COALESCE(SUM(isFavorite), 0) AS favorite FROM saved_words " +
+            "WHERE (:deckId IS NULL OR id IN (SELECT wordId FROM deck_words WHERE deckId = :deckId))",
     )
-    fun observeCounts(): Flow<WordCountsRow>
+    fun observeCounts(deckId: Long? = null): Flow<WordCountsRow>
 
     @Query("SELECT EXISTS(SELECT 1 FROM saved_words WHERE word = :word AND isFavorite = 1)")
     fun observeFavorite(word: String): Flow<Boolean>
@@ -66,8 +75,12 @@ interface WordDao {
     suspend fun setKnown(word: String, known: Boolean): Int
 
     /** Từ đã đến hạn ôn ([dueAt] <= [now]), hạn cũ nhất trước, cùng hạn thì ngẫu nhiên. */
-    @Query("SELECT * FROM saved_words WHERE dueAt <= :now ORDER BY dueAt ASC, RANDOM() LIMIT :limit")
-    suspend fun due(now: Long, limit: Int): List<SavedWord>
+    @Query(
+        "SELECT * FROM saved_words WHERE dueAt <= :now " +
+            "AND (:deckId IS NULL OR id IN (SELECT wordId FROM deck_words WHERE deckId = :deckId)) " +
+            "ORDER BY dueAt ASC, RANDOM() LIMIT :limit",
+    )
+    suspend fun due(now: Long, limit: Int, deckId: Long? = null): List<SavedWord>
 
     @Query("SELECT COUNT(*) FROM saved_words WHERE dueAt <= :now")
     fun observeDueCount(now: Long): Flow<Int>
@@ -80,9 +93,10 @@ interface WordDao {
     @Query(
         "SELECT * FROM saved_words " +
             "WHERE (:favoriteOnly = 0 OR isFavorite = 1) AND (:known IS NULL OR isKnown = :known) " +
+            "AND (:deckId IS NULL OR id IN (SELECT wordId FROM deck_words WHERE deckId = :deckId)) " +
             "ORDER BY RANDOM() LIMIT :limit",
     )
-    suspend fun random(favoriteOnly: Boolean, known: Boolean?, limit: Int): List<SavedWord>
+    suspend fun random(favoriteOnly: Boolean, known: Boolean?, limit: Int, deckId: Long? = null): List<SavedWord>
 
     /** Định nghĩa ngẫu nhiên, không trùng nhau, của các từ khác [word] và khác định nghĩa của [word]. */
     @Query(

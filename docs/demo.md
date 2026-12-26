@@ -23,7 +23,7 @@ chỉ kiểm tra được trên máy thật: gọi API thật, âm thanh, xoay m
 | 5 | Lỗi | Bật chế độ máy bay, tra `whimsical`, tắt máy bay, bấm **Thử lại** | Thông báo lỗi rõ ràng theo từng loại |
 | 6 | Sổ từ | Tìm `re`, lọc **Chưa nhớ**, sửa nghĩa một từ, đánh dấu **Đã biết** (có Hoàn tác) | Truy vấn và cập nhật Room, Flow tự cập nhật UI |
 | 7 | Thẻ lật | Lật thẻ, đánh dấu vài từ | Trạng thái đã biết lưu ngay vào sổ |
-| 8 | Trắc nghiệm | Làm hết bài, cố ý sai 1 câu, xem kết quả | Đáp án sai lấy từ chính sổ từ; kết quả được lưu |
+| 8 | Trắc nghiệm | Chọn chế độ "Chọn nghĩa", làm hết bài, cố ý sai 1 câu, xem kết quả | Đáp án sai lấy từ chính sổ từ; kết quả được lưu |
 | 9 | Thống kê | Xem tỉ lệ đúng, từ hay sai, mở một bài cũ | Đọc lại lịch sử quiz từ Room |
 
 Từ ở bước 2 phải **chưa có trong sổ** (dữ liệu mẫu có sẵn `resilient`, `vivid`..., bấm nút lưu sẽ thành bỏ lưu). Từ ở
@@ -38,6 +38,9 @@ dượt trước thì xóa dữ liệu app rồi nạp lại, hoặc đổi từ
 - [ ] Từ không tồn tại (`qwertyx`): báo "Không tìm thấy"
 - [ ] Mất mạng: báo lỗi mạng; từ đã lưu vẫn mở được ở màn Chi tiết
 - [ ] Phát âm nghe được ở Chi tiết, Sổ từ, Thẻ lật, Trắc nghiệm
+- [ ] Trắc nghiệm: đủ 4 chế độ; bàn phím không che ô gõ và nút **Kiểm tra** / **Không biết** (thử cả Android 14 và 15); máy chưa có giọng tiếng Anh thì Nghe và gõ báo rõ; đang làm dở bấm quay lại thì app hỏi trước khi thoát
+- [ ] Cài đặt: đổi giọng / tốc độ rồi Nghe thử; đổi sáng / tối; đổi giờ nhắc sang vài phút sau thì có thông báo; tắt thì không
+- [ ] Android 13+: bật themed icons, icon app đổi màu theo hình nền
 - [ ] Xoay màn hình giữa chừng (đang gõ, đang lật thẻ, đang làm trắc nghiệm): không mất trạng thái
 - [ ] Chế độ tối: chữ đọc được, không có nền trắng lóa
 - [ ] Android 15 trở lên: nội dung không bị thanh trạng thái / thanh điều hướng che
