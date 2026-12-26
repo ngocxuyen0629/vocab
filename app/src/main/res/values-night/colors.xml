@@ -2,4 +2,7 @@
 <resources>
     <!-- Khớp nền tối (InkDark trong Color.kt). -->
     <color name="window_background">#0F180C</color>
+    <color name="widget_bg">#1A2715</color>
+    <color name="widget_text">#EAF2E5</color>
+    <color name="widget_label">#AABAA1</color>
 </resources>

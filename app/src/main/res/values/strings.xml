@@ -24,6 +24,9 @@
     <string name="search_clear">Xóa nội dung</string>
     <string name="search_error_empty">Vui lòng nhập một từ</string>
     <string name="search_error_invalid">Chỉ nhập chữ cái tiếng Anh (có thể kèm dấu cách, - hoặc \')</string>
+    <string name="widget_title">TỪ CỦA NGÀY</string>
+    <string name="widget_hint">Chạm để tra nghĩa</string>
+    <string name="widget_description">Một từ mới mỗi ngày; chạm để mở và tra từ đó.</string>
     <string name="reminder_channel">Nhắc học hằng ngày</string>
     <string name="reminder_title">Đến giờ học từ vựng</string>
     <string name="reminder_body_due">Có %1$d từ cần ôn hôm nay. Từ của ngày: %2$s</string>
@@ -88,8 +91,11 @@
     <string name="detail_saved">Đã lưu vào sổ</string>
     <string name="detail_example">Ví dụ: “%1$s”</string>
     <string name="detail_no_definitions">Từ này chưa có định nghĩa nào.</string>
+    <string name="detail_translating">Đang dịch sang tiếng Việt…</string>
+    <string name="detail_vietnamese">Nghĩa tiếng Việt: %1$s</string>
+    <string name="detail_translation_auto">Dịch tự động, chỉ để tham khảo</string>
+    <string name="detail_translation_failed">Chưa dịch được sang tiếng Việt · Thử lại</string>
     <string name="detail_retry">Thử lại</string>
-    <string name="detail_translation_failed">Chưa dịch được sang tiếng Việt. Kiểm tra mạng rồi tra lại từ này.</string>
     <string name="detail_search_other">Tra từ khác</string>
     <string name="detail_unknown_part_of_speech">khác</string>
 

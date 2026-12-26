@@ -11,6 +11,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,6 +20,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 import java.io.IOException
 import java.net.SocketTimeoutException
 
@@ -95,6 +99,35 @@ class DictionaryRepositoryImplTest {
     @Test
     fun lookup_malformedJson_isUnknown() {
         assertEquals(LookupError.Unknown, failedWith(FakeApi { throw JsonSyntaxException("bad json") }))
+    }
+
+    /** Đi qua Retrofit + Gson thật; chỉ thay mạng bằng phản hồi HTTP 200 có sẵn. */
+    private fun apiReturning(body: String): DictionaryApi {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            okhttp3.Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(body.toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
+        return Retrofit.Builder()
+            .baseUrl(DictionaryApi.BASE_URL)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(DictionaryApi::class.java)
+    }
+
+    @Test
+    fun lookup_htmlPageWithStatus200_isUnknownNotNetwork() {
+        assertEquals(LookupError.Unknown, failedWith(apiReturning("<html><body>Sign in to Wi-Fi</body></html>")))
+    }
+
+    @Test
+    fun lookup_truncatedJson_isUnknownNotNetwork() {
+        assertEquals(LookupError.Unknown, failedWith(apiReturning("""[{"word":"hel""")))
     }
 
     @Test

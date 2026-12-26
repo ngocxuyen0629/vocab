@@ -1,6 +1,7 @@
 package com.uit.vocabbuilder
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.uit.vocabbuilder.domain.Speaker
-import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
@@ -36,6 +36,7 @@ import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.settings.AppSettings
 import com.uit.vocabbuilder.domain.settings.SettingsRepository
@@ -47,6 +48,7 @@ import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.common.screenEdges
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
+import com.uit.vocabbuilder.ui.navigation.Routes
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
@@ -54,8 +56,14 @@ import com.uit.vocabbuilder.ui.theme.isDark
 import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
+    /** Từ cần mở ở màn Chi tiết (từ widget); null sau khi đã mở. */
+    private var openWord by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Mở mới thì đọc từ trong intent. Dựng lại (xoay máy) thì lấy từ còn đang chờ mở, ví dụ đang ở màn
+        // Chào mừng; không đọc lại intent để khỏi mở lại từ cũ.
+        openWord = if (savedInstanceState == null) wordFrom(intent) else savedInstanceState.getString(KEY_OPEN_WORD)
         val app = application as VocabApp
         drawBehindSystemBars(app.settingsRepository.settings.value.theme == ThemeMode.DARK)
         setContent {
@@ -64,7 +72,9 @@ class MainActivity : ComponentActivity() {
             SideEffect { drawBehindSystemBars(dark) }
             VocabBuilderTheme(darkTheme = dark) {
                 // Màn Chào mừng hiện mỗi lần mở app; xoay màn hình thì không hiện lại.
-                var showWelcome by rememberSaveable { mutableStateOf(true) }
+                // Mở từ widget thì vào thẳng từ cần xem.
+                var showWelcome by rememberSaveable { mutableStateOf(openWord == null) }
+                LaunchedEffect(openWord) { if (openWord != null) showWelcome = false }
                 // Xin quyền thông báo (Android 13+) một lần, sau khi qua màn Chào mừng.
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -89,6 +99,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     MainContent(
                         dictionaryRepository = { app.dictionaryRepository },
+                        translationRepository = { app.translationRepository },
                         savedWordRepository = app.savedWordRepository,
                         searchHistoryRepository = app.searchHistoryRepository,
                         suggestionRepository = app.suggestionRepository,
@@ -102,11 +113,35 @@ class MainActivity : ComponentActivity() {
                         onReminderChanged = { ReminderScheduler.reschedule(app, it) },
                         startTab = startTab,
                         onStartTabOpened = { startTab = null },
-                        translator = { app.translator },
+                        openWord = openWord,
+                        onWordOpened = { openWord = null },
                     )
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_OPEN_WORD, openWord)
+    }
+
+    /** Activity đang chạy (singleTop) mà widget được bấm tiếp: mở từ mới. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        wordFrom(intent)?.let { openWord = it }
+    }
+
+    /** Mở lại từ Recents thì hệ thống đưa lại intent cũ của widget, nên bỏ qua từ trong đó. */
+    private fun wordFrom(intent: Intent): String? =
+        intent.takeIf { it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
+            ?.getStringExtra(EXTRA_WORD)?.trim()?.takeIf { it.isNotEmpty() }
+
+    companion object {
+        /** Intent extra: từ cần tra ngay khi mở app (widget Từ của ngày). */
+        const val EXTRA_WORD = "com.uit.vocabbuilder.extra.WORD"
+        private const val KEY_OPEN_WORD = "openWord"
     }
 }
 
@@ -132,6 +167,7 @@ private val NavScrimDark = Color(0x801B1B1B).toArgb()
 @Composable
 internal fun MainContent(
     dictionaryRepository: () -> DictionaryRepository,
+    translationRepository: () -> TranslationRepository,
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
     suggestionRepository: WordSuggestionRepository,
@@ -145,14 +181,25 @@ internal fun MainContent(
     onReminderChanged: (AppSettings) -> Unit,
     startTab: String? = null,
     onStartTabOpened: () -> Unit = {},
-    // Null trong test: không dịch.
-    translator: () -> Translator? = { null },
+    openWord: String? = null,
+    onWordOpened: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
         // "Tiếp tục học" ở màn Chào mừng: mở thẳng tab Sổ từ.
         startTab?.let { navController.navigateToTab(it) }
         onStartTabOpened()
+    }
+    LaunchedEffect(openWord) {
+        // Widget Từ của ngày: tra thẳng từ đó.
+        openWord?.let {
+            // Đang xem đúng từ đó (bấm widget lần nữa) thì không chồng thêm màn.
+            val current = navController.currentBackStackEntry
+            val showing = current?.destination?.route == Routes.WORD_DETAIL &&
+                current.arguments?.getString(Routes.WORD_ARG) == it
+            if (!showing) navController.navigate(Routes.wordDetail(it))
+            onWordOpened()
+        }
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     // Chỉ hiện bottom bar ở các tab chính; màn con (Chi tiết từ) có nút quay lại riêng.
@@ -171,6 +218,7 @@ internal fun MainContent(
             AppNavigation(
                 navController = navController,
                 dictionaryRepository = dictionaryRepository,
+                translationRepository = translationRepository,
                 savedWordRepository = savedWordRepository,
                 searchHistoryRepository = searchHistoryRepository,
                 suggestionRepository = suggestionRepository,
@@ -182,7 +230,6 @@ internal fun MainContent(
                 speaker = speaker,
                 settingsRepository = settingsRepository,
                 onReminderChanged = onReminderChanged,
-                translator = translator,
                 // Chừa chỗ bàn phím cho mọi màn; phần thanh dưới đã chừa thì không cộng lần nữa.
                 modifier = Modifier
                     .padding(innerPadding)

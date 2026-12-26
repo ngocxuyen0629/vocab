@@ -1,5 +1,8 @@
 package com.uit.vocabbuilder.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.uit.vocabbuilder.domain.settings.Accent
 import com.uit.vocabbuilder.domain.settings.AppSettings
 import androidx.compose.ui.semantics.Role
@@ -40,6 +43,7 @@ import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
 import com.uit.vocabbuilder.domain.model.Meaning
+import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
@@ -87,6 +91,9 @@ class MainFlowTest {
     private val settings = FakeSettingsRepository()
     private val rescheduled = mutableListOf<AppSettings>()
 
+    /** Từ widget yêu cầu mở; MainContent đặt lại về null sau khi mở. */
+    private var openWord by mutableStateOf<String?>(null)
+
     @Before
     fun setUp() {
         db = inMemoryDb()
@@ -94,6 +101,7 @@ class MainFlowTest {
             VocabBuilderTheme {
                 MainContent(
                     dictionaryRepository = { dictionary },
+                    translationRepository = { FakeTranslationRepository { TranslationResult.Unavailable } },
                     savedWordRepository = SavedWordRepositoryImpl(db.wordDao()),
                     searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao()),
                     // Gợi ý khi gõ gọi mạng: tắt trong test để chạy offline.
@@ -106,6 +114,8 @@ class MainFlowTest {
                     backupRepository = BackupRepositoryImpl(db.backupDao()),
                     progressRepository = ProgressRepositoryImpl(db.progressDao()),
                     speaker = speaker,
+                    openWord = openWord,
+                    onWordOpened = { openWord = null },
                     settingsRepository = settings,
                     onReminderChanged = { rescheduled += it },
                 )
@@ -116,6 +126,25 @@ class MainFlowTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun widgetWordOpensItsDetailScreen() {
+        rule.runOnIdle { openWord = "apple" }
+        waitForText(APPLE)
+        assertEquals(null, openWord)
+    }
+
+    @Test
+    fun widgetWordTappedAgain_doesNotStackDetailScreens() {
+        rule.runOnIdle { openWord = "apple" }
+        waitForText(APPLE)
+        rule.runOnIdle { openWord = "apple" }
+        waitUntil("từ widget được nhận") { openWord == null }
+
+        // Một lần Quay lại là về thẳng Tra từ.
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Tra từ điển")
     }
 
     @Test

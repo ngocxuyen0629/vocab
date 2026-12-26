@@ -3,6 +3,7 @@ package com.uit.vocabbuilder
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
+import com.uit.vocabbuilder.data.remote.api.TranslationApi
 import com.uit.vocabbuilder.data.remote.api.SuggestionApi
 import com.uit.vocabbuilder.data.repository.BackupRepositoryImpl
 import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
@@ -14,11 +15,10 @@ import com.uit.vocabbuilder.data.repository.ProgressRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.TranslationRepositoryImpl
 import com.uit.vocabbuilder.data.repository.VerifiedSuggestionRepository
 import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.data.repository.WordSuggestionRepositoryImpl
-import com.uit.vocabbuilder.data.translate.MlKitTranslator
-import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
@@ -26,6 +26,7 @@ import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.settings.SettingsRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
@@ -89,10 +90,12 @@ class VocabApp : Application() {
         )
     }
 
-    val translator: Translator by lazy { MlKitTranslator() }
-
     lateinit var dictionaryRepository: DictionaryRepository
         private set
+
+    val translationRepository: TranslationRepository by lazy {
+        TranslationRepositoryImpl(retrofit(TranslationApi.BASE_URL).create(TranslationApi::class.java))
+    }
 
     override fun onCreate() {
         super.onCreate()
