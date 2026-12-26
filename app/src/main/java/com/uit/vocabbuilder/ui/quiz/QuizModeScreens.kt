@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.remember
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
@@ -42,10 +40,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -284,7 +284,8 @@ private fun TypingPlaying(
     var fieldFocused by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Bàn phím mở làm màn thấp lại (xoay ngang): cuộn để ô đang nhập không bị che.
-        LaunchedEffect(maxHeight, fieldFocused) { if (fieldFocused) field.bringIntoView() }
+        // Trả lời rồi thì thôi: ô vẫn còn focus, cuộn về nó sẽ che mất kết quả.
+        LaunchedEffect(maxHeight, fieldFocused, answered) { if (fieldFocused && !answered) field.bringIntoView() }
         // Nút nằm ngoài vùng cuộn để luôn thấy được khi bàn phím đang mở; màn quá thấp thì ưu tiên ô nhập. Ô nhập
         // phải ở nguyên một chỗ trong cây Compose, không thì mở bàn phím làm nó mất focus.
         val pinned = maxHeight >= PIN_BUTTONS_FROM
