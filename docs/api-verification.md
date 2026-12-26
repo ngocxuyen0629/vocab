@@ -5,7 +5,7 @@ Phản hồi thật nằm ở `app/src/test/resources/dictionary/` và được 
 
 ## 1. API
 
-`GET https://api.dictionaryapi.dev/api/v2/entries/en/{word}`, không cần khóa. Lấy mẫu ngày 24/11/2026.
+`GET https://api.dictionaryapi.dev/api/v2/entries/en/{word}`, không cần khóa. Lấy mẫu ngày 24/11/2026; gọi lại ngày 26/12/2026, mã HTTP không đổi (`hello` 200, `run` 200, `asdfghjkl` 404).
 
 | Tình huống | Từ thử | Kết quả | File mẫu |
 |---|---|---|---|
@@ -29,20 +29,21 @@ Phản hồi thật nằm ở `app/src/test/resources/dictionary/` và được 
 | Từ rỗng, mảng rỗng, HTTP 404 | `NotFound` |
 | `IOException` (mất mạng, DNS), timeout | `Network` |
 | HTTP lỗi khác | `Server(code)` |
-| Lỗi khác (không phải `IOException`/HTTP) | `Unknown` |
+| Phản hồi không đọc được: không phải JSON hoặc bị cắt (`MalformedJsonException`, `EOFException`) | `Unknown` |
+| Lỗi khác | `Unknown` |
 | Coroutine bị hủy | ném lại `CancellationException` |
 
 Timeout cấu hình trong `VocabApp`: connect 10 giây, read 15 giây, toàn bộ cuộc gọi 20 giây.
 
 Khi tra lỗi `Network`/`Server`/`Unknown` mà từ đã lưu, `WordDetailViewModel.offlineFallback` hiện bản đã lưu trong Room; `NotFound` giữ nguyên lỗi.
 
-**Hạn chế đã biết:** JSON sai cú pháp thật (vd. trang HTML trả 200 từ wifi công cộng, body bị cắt) qua Retrofit + Gson ném `MalformedJsonException`/`EOFException`, đều là `IOException`, nên bị xếp vào `Network` và người dùng thấy lỗi mạng. Test `lookup_malformedJson_isUnknown` chỉ kiểm tra trường hợp fake ném `JsonSyntaxException`. Lỗi có từ trước, chưa sửa; cần bắt `MalformedJsonException` riêng và test qua MockWebServer.
+`MalformedJsonException` và `EOFException` đều là `IOException` nên phải bắt trước nhánh mất mạng; trang đăng nhập wifi trả 200 nhờ đó không còn bị báo là lỗi mạng.
 
 ## 3. Kiểm thử
 
 | Nội dung | Test | Cách chạy |
 |---|---|---|
-| Từ hợp lệ, không tồn tại (rỗng/404), offline (`IOException`), timeout, JSON hỏng, hủy coroutine | `DictionaryRepositoryImplTest` | tự động |
+| Từ hợp lệ, không tồn tại (rỗng/404), offline (`IOException`), timeout, JSON hỏng (kể cả qua Retrofit + Gson thật), hủy coroutine | `DictionaryRepositoryImplTest` | tự động |
 | Mapper trên phản hồi thật (`hello`, `run`) và dạng body 404 (chỉ để ghi lại, không đi qua code app) | `DictionaryFixturesTest` | tự động |
 | Chi tiết từ: tải, lỗi, thử lại, lưu/bỏ lưu (gồm dữ liệu local khi offline) | `WordDetailViewModelTest` | tự động |
 | `TtsManager`: từ chờ khi engine chưa sẵn sàng, engine lỗi, shutdown, phục hồi khi có giọng en-US | `TtsManagerTest` | tự động (Robolectric) |
