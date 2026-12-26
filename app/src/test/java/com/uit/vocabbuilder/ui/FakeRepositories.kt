@@ -1,5 +1,9 @@
 package com.uit.vocabbuilder.ui
 
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
+import com.uit.vocabbuilder.domain.model.Deck
+import com.uit.vocabbuilder.domain.model.DeckResult
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.Meaning
 import com.uit.vocabbuilder.domain.model.SaveResult
@@ -9,6 +13,7 @@ import com.uit.vocabbuilder.domain.model.WordCounts
 import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.model.WordFilter
+import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.TranslationRepository
@@ -30,6 +35,9 @@ class FakeSavedWordRepository(
 ) : SavedWordRepository {
     val words = MutableStateFlow(initial)
     var saveCalls = 0
+
+    /** id bộ -> các từ trong bộ, cho tham số deckId. */
+    var deckTexts: Map<Long, Set<String>> = emptyMap()
     val searches = mutableListOf<Pair<String, WordFilter>>()
 
     override val savedWords: Flow<List<Word>> = words
@@ -57,16 +65,21 @@ class FakeSavedWordRepository(
 
     override suspend fun setFavorite(text: String, favorite: Boolean) = write(text) { it.copy(isFavorite = favorite) }
 
-    override fun search(query: String, filter: WordFilter): Flow<List<Word>> {
+    override fun search(query: String, filter: WordFilter, deckId: Long?): Flow<List<Word>> {
         searches += query to filter
         return words.map { list ->
-            list.filter { key(query) in it.text && it.matches(filter) }
+            list.filter { key(query) in it.text && it.matches(filter) && it.inDeck(deckId) }
         }
     }
 
-    override val counts: Flow<WordCounts> = words.map { list ->
+    override val counts: Flow<WordCounts> = words.map(::count)
+
+    override fun countsInDeck(deckId: Long) = words.map { list -> count(list.filter { it.inDeck(deckId) }) }
+
+    private fun count(list: List<Word>) =
         WordCounts(list.size, list.count { it.isKnown }, list.count { it.isFavorite })
-    }
+
+    private fun Word.inDeck(deckId: Long?) = deckId == null || text in deckTexts[deckId].orEmpty()
 
     override suspend fun update(text: String, definition: String, example: String?): Boolean {
         if (definition.isBlank()) return false
@@ -78,15 +91,15 @@ class FakeSavedWordRepository(
     override fun isFavorite(text: String) =
         words.map { list -> list.any { it.text == key(text) && it.isFavorite } }
 
-    override suspend fun studyWords(filter: WordFilter, limit: Int) =
-        words.value.filter { it.matches(filter) }.take(limit)
+    override suspend fun studyWords(filter: WordFilter, limit: Int, deckId: Long?) =
+        words.value.filter { it.matches(filter) && it.inDeck(deckId) }.take(limit)
 
     /** Mặc định mọi từ đều đến hạn; test đặt [dueTexts] để giới hạn. */
     var dueTexts: Set<String>? = null
     val reviews = mutableListOf<Pair<String, Boolean>>()
 
-    override suspend fun dueWords(limit: Int) =
-        words.value.filter { dueTexts?.contains(it.text) ?: true }.take(limit)
+    override suspend fun dueWords(limit: Int, deckId: Long?) =
+        words.value.filter { (dueTexts?.contains(it.text) ?: true) && it.inDeck(deckId) }.take(limit)
 
     override fun dueCount() = words.map { list -> list.count { dueTexts?.contains(it.text) ?: true } }
 
@@ -110,6 +123,37 @@ class FakeSavedWordRepository(
         WordFilter.LEARNING -> !isKnown
         WordFilter.KNOWN -> isKnown
         WordFilter.FAVORITE -> isFavorite
+    }
+}
+
+/** Bản giả trong bộ nhớ của [DeckRepository]. */
+class FakeDeckRepository(initial: List<Deck> = emptyList(), var failWrites: Boolean = false) : DeckRepository {
+    override val decks = MutableStateFlow(initial)
+    override val memberships = MutableStateFlow<Map<String, Set<Long>>>(emptyMap())
+
+    override suspend fun create(name: String): DeckResult {
+        if (failWrites) return DeckResult.Failed
+        val id = decks.value.size + 1L
+        decks.update { it + Deck(id, name) }
+        return DeckResult.Saved(id)
+    }
+
+    override suspend fun rename(id: Long, name: String): DeckResult {
+        if (failWrites) return DeckResult.Failed
+        decks.update { list -> list.map { if (it.id == id) it.copy(name = name) else it } }
+        return DeckResult.Saved(id)
+    }
+
+    override suspend fun delete(id: Long): Boolean {
+        if (failWrites) return false
+        decks.update { list -> list.filter { it.id != id } }
+        return true
+    }
+
+    override suspend fun setDecks(text: String, deckIds: Set<Long>): Boolean {
+        if (failWrites) return false
+        memberships.update { it + (text to deckIds) }
+        return true
     }
 }
 
@@ -152,5 +196,13 @@ class FakeSuggestionRepository(private val byPrefix: Map<String, List<String>> =
     override suspend fun suggest(prefix: String): List<String> {
         requested += prefix
         return byPrefix[prefix].orEmpty()
+    }
+}
+
+class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+    override val settings = MutableStateFlow(initial)
+
+    override fun update(transform: (AppSettings) -> AppSettings) {
+        settings.value = transform(settings.value)
     }
 }

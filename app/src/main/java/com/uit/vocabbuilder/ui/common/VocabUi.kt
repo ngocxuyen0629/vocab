@@ -1,38 +1,40 @@
 package com.uit.vocabbuilder.ui.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.IconButton
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,10 +48,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +76,13 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
         Box(modifier.background(LocalBackgroundColor.current), content = content)
     }
 }
+
+/**
+ * Phần mép màn mà khung app phải chừa: thanh điều hướng ở dưới, và hai bên khi xoay ngang (thanh 3 nút, camera).
+ * Phía trên do [KitHeader] tự lo.
+ */
+val WindowInsets.Companion.screenEdges: WindowInsets
+    @Composable get() = navigationBars.only(WindowInsetsSides.Bottom).union(safeDrawing.only(WindowInsetsSides.Horizontal))
 
 /** Bóng xám rất nhẹ (không bóng màu) cho thẻ / nút nổi. */
 fun Modifier.softShadow(shape: Shape, elevation: Dp = 4.dp): Modifier =
@@ -165,6 +178,7 @@ fun PillButton(
  * Thanh đầu màu đặc có viền sóng ở dưới (UI kit). Vẽ cả phần dưới thanh trạng thái.
  * [title] in hoa giãn chữ, [subtitle] nhỏ bên dưới, [onBack] hiện nút quay lại; [content] thay cho
  * tiêu đề khi màn cần phần đầu riêng (vd. từ + nút loa ở Chi tiết từ).
+ * [compact] cho màn thấp (xoay ngang, đang mở bàn phím): tiêu đề nằm cùng hàng nút quay lại, bỏ viền sóng.
  */
 @Composable
 fun KitHeader(
@@ -173,6 +187,7 @@ fun KitHeader(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     backDescription: String? = null,
+    compact: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -198,9 +213,16 @@ fun KitHeader(
             } else {
                 Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.weight(1f))
+            if (compact && title != null) {
+                HeaderTitle(title, Modifier.weight(1f))
+                // Bù chỗ nút quay lại để tiêu đề vẫn ở giữa.
+                if (onBack != null) Spacer(Modifier.width(48.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             actions()
         }
+        if (compact) return@Column
         if (content != null) {
             Column(Modifier.padding(horizontal = 20.dp), content = content)
         } else if (title != null) {
@@ -211,15 +233,7 @@ fun KitHeader(
                     .padding(top = 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    title.uppercase(),
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
-                    letterSpacing = 2.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { heading() },
-                )
+                HeaderTitle(title)
                 if (subtitle != null) {
                     Text(
                         subtitle.uppercase(),
@@ -242,6 +256,19 @@ fun KitHeader(
         }
         Wave(below, Modifier.fillMaxWidth().height(40.dp))
     }
+}
+
+@Composable
+private fun HeaderTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title.uppercase(),
+        color = Color.White,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 18.sp,
+        letterSpacing = 2.sp,
+        textAlign = TextAlign.Center,
+        modifier = modifier.semantics { heading() },
+    )
 }
 
 /** Hai lớp sóng: lớp trắng mờ phía sau, lớp màu nền phía trước nối liền với phần thân màn. */

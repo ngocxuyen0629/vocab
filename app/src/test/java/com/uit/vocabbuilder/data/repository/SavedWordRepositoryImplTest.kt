@@ -154,7 +154,7 @@ class SavedWordRepositoryImplTest {
             override suspend fun updateContent(word: String, definition: String, example: String?): Int =
                 throw SQLiteException("disk full")
             override suspend fun setKnown(word: String, known: Boolean): Int = throw SQLiteException("disk full")
-            override suspend fun random(favoriteOnly: Boolean, known: Boolean?, limit: Int): List<SavedWord> =
+            override suspend fun random(favoriteOnly: Boolean, known: Boolean?, limit: Int, deckId: Long?): List<SavedWord> =
                 throw SQLiteException("disk full")
             override suspend fun randomDefinitionsExcept(word: String, count: Int): List<String> =
                 throw SQLiteException("disk full")

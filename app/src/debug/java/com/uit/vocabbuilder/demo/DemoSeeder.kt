@@ -91,6 +91,6 @@ class DemoSeeder(private val db: AppDatabase) {
     }
 
     private companion object {
-        val TABLES = listOf("saved_words", "search_history", "quiz_sessions")
+        val TABLES = listOf("saved_words", "search_history", "quiz_sessions", "decks")
     }
 }

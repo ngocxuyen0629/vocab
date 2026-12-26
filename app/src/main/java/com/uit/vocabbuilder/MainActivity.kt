@@ -3,51 +3,68 @@ package com.uit.vocabbuilder
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.uit.vocabbuilder.reminder.NotificationPermission
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.backup.BackupRepository
+import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
+import com.uit.vocabbuilder.domain.settings.ThemeMode
 import com.uit.vocabbuilder.domain.study.StudyStreak
+import com.uit.vocabbuilder.reminder.NotificationPermission
+import com.uit.vocabbuilder.reminder.ReminderScheduler
+import com.uit.vocabbuilder.ui.common.AppBackground
+import com.uit.vocabbuilder.ui.common.screenEdges
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
-import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
+import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import com.uit.vocabbuilder.ui.theme.isDark
 import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
 import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
-import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as VocabApp
+        drawBehindSystemBars(app.settingsRepository.settings.value.theme == ThemeMode.DARK)
         val welcome = WelcomePrefs(this)
         setContent {
-            VocabBuilderTheme {
+            val settings by app.settingsRepository.settings.collectAsStateWithLifecycle()
+            val dark = settings.theme.isDark()
+            SideEffect { drawBehindSystemBars(dark) }
+            VocabBuilderTheme(darkTheme = dark) {
                 // null = đang kiểm tra (prefs + sổ từ, chạy nền); chỉ vẽ nền trong lúc chờ.
                 var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
                 LaunchedEffect(Unit) {
@@ -57,7 +74,9 @@ class MainActivity : ComponentActivity() {
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 LaunchedEffect(showWelcome) {
-                    if (showWelcome == false && NotificationPermission.shouldAsk(this@MainActivity)) {
+                    if (showWelcome == false && settings.reminderEnabled &&
+                        NotificationPermission.shouldAsk(this@MainActivity)
+                    ) {
                         NotificationPermission.markAsked(this@MainActivity)
                         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
@@ -85,7 +104,12 @@ class MainActivity : ComponentActivity() {
                         suggestionRepository = app.suggestionRepository,
                         studyStreak = app.studyStreak,
                         quizRepository = app.quizRepository,
+                        deckRepository = app.deckRepository,
+                        backupRepository = app.backupRepository,
+                        progressRepository = app.progressRepository,
                         speaker = app.tts,
+                        settingsRepository = app.settingsRepository,
+                        onReminderChanged = { ReminderScheduler.reschedule(app, it) },
                         startTab = startTab,
                         onStartTabOpened = { startTab = null },
                     )
@@ -94,6 +118,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/**
+ * Vẽ tràn dưới thanh hệ thống ở mọi phiên bản Android (Android 15 bắt buộc như vậy), để bàn phím được báo
+ * qua `WindowInsets.ime` thay vì đẩy cả cửa sổ lên.
+ */
+private fun ComponentActivity.drawBehindSystemBars(dark: Boolean) = enableEdgeToEdge(
+    // Thanh đầu luôn xanh nên biểu tượng thanh trạng thái luôn trắng.
+    statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
+    // Nút điều hướng phải đọc được trên thanh tab trắng / tối của app.
+    navigationBarStyle = SystemBarStyle.auto(NavScrimLight, NavScrimDark) { dark },
+)
+
+// Chỉ dùng ở máy cũ không đổi được màu nút điều hướng (giống mặc định của enableEdgeToEdge).
+private val NavScrimLight = Color(0xE6FFFFFF).toArgb()
+private val NavScrimDark = Color(0x801B1B1B).toArgb()
 
 /**
  * Khung chính sau màn Chào mừng: các tab, thanh điều hướng dưới và các màn con. Nhận repository qua
@@ -108,7 +147,12 @@ internal fun MainContent(
     suggestionRepository: WordSuggestionRepository,
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
+    deckRepository: DeckRepository,
+    backupRepository: BackupRepository,
+    progressRepository: ProgressRepository,
     speaker: Speaker,
+    settingsRepository: SettingsRepository,
+    onReminderChanged: (AppSettings) -> Unit,
     startTab: String? = null,
     onStartTabOpened: () -> Unit = {},
 ) {
@@ -126,8 +170,8 @@ internal fun MainContent(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            // Mỗi màn tự vẽ thanh đầu xanh dưới thanh trạng thái (KitHeader); chỉ chừa chỗ thanh điều hướng.
-            contentWindowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+            // Mỗi màn tự vẽ thanh đầu xanh dưới thanh trạng thái (KitHeader); ở đây chừa các mép còn lại.
+            contentWindowInsets = WindowInsets.screenEdges,
             bottomBar = {
                 if (showBottomBar) BottomNavigationBar(navController = navController)
             }
@@ -141,8 +185,17 @@ internal fun MainContent(
                 suggestionRepository = suggestionRepository,
                 studyStreak = studyStreak,
                 quizRepository = quizRepository,
+                deckRepository = deckRepository,
+                backupRepository = backupRepository,
+                progressRepository = progressRepository,
                 speaker = speaker,
-                modifier = Modifier.padding(innerPadding)
+                settingsRepository = settingsRepository,
+                onReminderChanged = onReminderChanged,
+                // Chừa chỗ bàn phím cho mọi màn; phần thanh dưới đã chừa thì không cộng lần nữa.
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding()
             )
         }
     }

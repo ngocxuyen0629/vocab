@@ -1,5 +1,16 @@
 package com.uit.vocabbuilder.ui.navigation
 
+import com.uit.vocabbuilder.ui.quiz.QuizMode
+import com.uit.vocabbuilder.ui.quiz.QuizModeScreen
+import com.uit.vocabbuilder.ui.quiz.TypingQuizScreen
+import com.uit.vocabbuilder.ui.quiz.TypingQuizViewModel
+import com.uit.vocabbuilder.ui.quiz.MatchingQuizScreen
+import com.uit.vocabbuilder.ui.quiz.MatchingQuizViewModel
+import com.uit.vocabbuilder.domain.settings.AppSettings
+import com.uit.vocabbuilder.domain.settings.SettingsRepository
+import com.uit.vocabbuilder.ui.settings.BackupViewModel
+import com.uit.vocabbuilder.ui.settings.SettingsScreen
+import com.uit.vocabbuilder.ui.settings.SettingsViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -11,7 +22,10 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.backup.BackupRepository
+import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
@@ -45,7 +59,12 @@ fun AppNavigation(
     suggestionRepository: WordSuggestionRepository,
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
+    deckRepository: DeckRepository,
+    backupRepository: BackupRepository,
+    progressRepository: ProgressRepository,
     speaker: Speaker,
+    settingsRepository: SettingsRepository,
+    onReminderChanged: (AppSettings) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -59,6 +78,15 @@ fun AppNavigation(
                 onOpenWord = { word ->
                     if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
                 },
+                onOpenSettings = { if (entry.isResumed()) navController.navigate(Routes.SETTINGS) },
+            )
+        }
+        composable(Routes.SETTINGS) { entry ->
+            SettingsScreen(
+                vm = viewModel(factory = factory { SettingsViewModel(settingsRepository, onReminderChanged) }),
+                backupVm = viewModel(factory = factory { BackupViewModel(backupRepository) }),
+                speaker = speaker,
+                onBack = { if (entry.isResumed()) navController.popBackStack() },
             )
         }
         composable(
@@ -82,7 +110,7 @@ fun AppNavigation(
                 if (entry.isResumed()) navController.navigateToTab(route)
             }
             SavedScreen(
-                vm = viewModel(factory = factory { SavedWordsViewModel(savedWordRepository) }),
+                vm = viewModel(factory = factory { SavedWordsViewModel(savedWordRepository, deckRepository) }),
                 speaker = speaker,
                 onOpenWord = { word -> if (entry.isResumed()) navController.navigate(Routes.wordDetail(word)) },
                 onStudyFlashcard = { goTo(Screen.Flashcard.route) },
@@ -92,21 +120,53 @@ fun AppNavigation(
         }
         composable(Screen.Flashcard.route) { entry ->
             FlashcardScreen(
-                vm = viewModel(factory = factory { FlashcardViewModel(savedWordRepository, studyStreak) }),
+                vm = viewModel(factory = factory { FlashcardViewModel(savedWordRepository, studyStreak, deckRepository.decks) }),
                 speaker = speaker,
                 onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
             )
         }
         composable(Screen.Quiz.route) { entry ->
-            QuizScreen(
-                vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository, streak = studyStreak) }),
-                speaker = speaker,
-                onSearchWords = { if (entry.isResumed()) navController.navigateToTab(Screen.Search.route) },
-            )
+            QuizModeScreen(onOpen = { mode -> if (entry.isResumed()) navController.navigate(Routes.quizPlay(mode)) })
+        }
+        composable(
+            route = Routes.QUIZ_PLAY,
+            arguments = listOf(navArgument(Routes.MODE_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            val mode = QuizMode.valueOf(entry.arguments?.getString(Routes.MODE_ARG) ?: QuizMode.CHOICE.name)
+            val onBack: () -> Unit = { if (entry.isResumed()) navController.popBackStack() }
+            // Bỏ màn làm bài trước khi đổi tab, để quay lại tab Trắc nghiệm là thấy màn chọn chế độ.
+            val onSearchWords: () -> Unit = {
+                if (entry.isResumed()) {
+                    navController.popBackStack()
+                    navController.navigateToTab(Screen.Search.route)
+                }
+            }
+            when (mode) {
+                QuizMode.CHOICE -> QuizScreen(
+                    vm = viewModel(factory = factory { QuizViewModel(savedWordRepository, quizRepository, streak = studyStreak) }),
+                    speaker = speaker,
+                    onSearchWords = onSearchWords,
+                    onBack = onBack,
+                )
+                QuizMode.FILL_BLANK, QuizMode.LISTENING -> TypingQuizScreen(
+                    mode = mode,
+                    vm = viewModel(factory = factory { TypingQuizViewModel(mode, savedWordRepository, quizRepository, studyStreak) }),
+                    speaker = speaker,
+                    onBack = onBack,
+                    onSearchWords = onSearchWords,
+                )
+                QuizMode.MATCHING -> MatchingQuizScreen(
+                    vm = viewModel(factory = factory { MatchingQuizViewModel(savedWordRepository, quizRepository, studyStreak) }),
+                    onBack = onBack,
+                    onSearchWords = onSearchWords,
+                )
+            }
         }
         composable(Screen.Statistics.route) { entry ->
             StatisticsScreen(
-                vm = viewModel(factory = factory { StatisticsViewModel(savedWordRepository, quizRepository) }),
+                vm = viewModel(factory = factory {
+                    StatisticsViewModel(savedWordRepository, quizRepository, progressRepository, studyStreak)
+                }),
                 onOpenSession = { id -> if (entry.isResumed()) navController.navigate(Routes.quizSession(id)) },
                 onStartQuiz = { if (entry.isResumed()) navController.navigateToTab(Screen.Quiz.route) },
             )

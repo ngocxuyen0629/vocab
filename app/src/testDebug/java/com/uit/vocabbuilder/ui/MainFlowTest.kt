@@ -1,5 +1,7 @@
 package com.uit.vocabbuilder.ui
 
+import com.uit.vocabbuilder.domain.settings.Accent
+import com.uit.vocabbuilder.domain.settings.AppSettings
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,9 +27,15 @@ import androidx.compose.ui.test.printToString
 import com.uit.vocabbuilder.MainContent
 import com.uit.vocabbuilder.data.inMemoryDb
 import com.uit.vocabbuilder.data.local.database.AppDatabase
+import com.uit.vocabbuilder.data.repository.BackupRepositoryImpl
+import com.uit.vocabbuilder.data.repository.DeckRepositoryImpl
+import com.uit.vocabbuilder.data.repository.ProgressRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
+import com.uit.vocabbuilder.domain.model.DeckResult
+import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.SpeechStatus
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
@@ -38,6 +46,7 @@ import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -66,6 +75,18 @@ class MainFlowTest {
     private lateinit var db: AppDatabase
     private val dictionary = FakeDictionary()
     private val spoken = mutableListOf<String>()
+    private val speech = MutableStateFlow(SpeechStatus.READY)
+    private val speaker = object : Speaker {
+        override val status = speech
+        override fun speak(text: String) {
+            spoken += text
+        }
+        override fun recheck() {
+            speech.value = SpeechStatus.READY
+        }
+    }
+    private val settings = FakeSettingsRepository()
+    private val rescheduled = mutableListOf<AppSettings>()
 
     @Before
     fun setUp() {
@@ -83,7 +104,12 @@ class MainFlowTest {
                     },
                     studyStreak = StudyStreak.None,
                     quizRepository = QuizRepositoryImpl(db.quizDao()),
-                    speaker = { spoken += it },
+                    deckRepository = DeckRepositoryImpl(db.deckDao()),
+                    backupRepository = BackupRepositoryImpl(db.backupDao()),
+                    progressRepository = ProgressRepositoryImpl(db.progressDao()),
+                    speaker = speaker,
+                    settingsRepository = settings,
+                    onReminderChanged = { rescheduled += it },
                 )
             }
         }
@@ -123,6 +149,7 @@ class MainFlowTest {
 
         // Trắc nghiệm: câu đầu trả lời đúng, câu sau trả lời sai.
         tab("Trắc nghiệm").tap()
+        openMode("Chọn nghĩa")
         waitForText("Câu 1 / 2")
         answer(correct = true)
         waitForText("Chính xác!")
@@ -133,6 +160,8 @@ class MainFlowTest {
         rule.onNodeWithText("Xem kết quả", ignoreCase = true).tap()
         waitForText("1 / 2")
         waitForText("Các câu sai")
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Chọn chế độ")
 
         // Thống kê đọc lại kết quả đã lưu, mở được bài vừa làm.
         tab("Thống kê").tap()
@@ -145,7 +174,8 @@ class MainFlowTest {
         waitForText("Xem lại bài làm")
         waitForText("Câu 1:", substring = true)
         rule.onNodeWithContentDescription("Quay lại").tap()
-        waitForText("Đúng 1 / 2 câu")
+        // Danh sách giữ vị trí cuộn ở phần lịch sử.
+        waitForText("Lịch sử bài làm")
 
         // Dữ liệu đã thật sự nằm trong DB.
         runBlocking {
@@ -178,7 +208,10 @@ class MainFlowTest {
     @Test
     fun emptyNotebook_studyTabsPointBackToSearch() {
         tab("Trắc nghiệm").tap()
+        openMode("Chọn nghĩa")
         waitForText("Chưa đủ từ để làm trắc nghiệm")
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Chọn chế độ")
 
         tab("Thẻ lật").tap()
         waitForText("Chưa có từ để học")
@@ -186,7 +219,95 @@ class MainFlowTest {
         waitForText("Tra từ điển")
     }
 
+    @Test
+    fun settings_areSavedAndReminderIsRescheduled() {
+        rule.onNodeWithContentDescription("Cài đặt").tap()
+        waitForText("Giọng đọc")
+        rule.onNodeWithText("Anh – Anh").tap()
+        rule.onNodeWithText("Nghe thử", ignoreCase = true).tap()
+        rule.onNodeWithText("Nhắc học hằng ngày").tap()
+        assertEquals(Accent.UK, settings.settings.value.accent)
+        assertEquals(1, spoken.size)
+        assertEquals(listOf(false), rescheduled.map { it.reminderEnabled })
+
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Tra từ điển")
+    }
+
+    @Test
+    fun otherQuizModes_areSavedToStatistics() {
+        searchAndSave("apple")
+        searchAndSave("cat")
+        tab("Trắc nghiệm").tap()
+
+        // Nghe rồi gõ: app tự đọc từng từ, gõ lại đúng từ vừa nghe.
+        openMode("Nghe và gõ")
+        repeat(2) { i ->
+            waitForText("Câu ${i + 1} / 2")
+            rule.onNode(hasSetTextAction()).performTextInput(spoken.last())
+            rule.onNodeWithText("Kiểm tra", ignoreCase = true).tap()
+            waitForText("Chính xác!")
+            rule.onNodeWithText(if (i == 0) "Câu tiếp" else "Xem kết quả", ignoreCase = true).tap()
+        }
+        waitForText("2 / 2")
+        assertEquals(2, spoken.size)
+        rule.onNodeWithContentDescription("Quay lại").tap()
+
+        // Nối từ; đang làm dở mà thoát thì phải hỏi lại.
+        openMode("Nối từ")
+        waitForText(APPLE)
+        rule.onNodeWithText("apple").tap()
+        rule.onNodeWithText(APPLE).tap()
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Thoát bài đang làm?")
+        rule.onNodeWithText("Làm tiếp").tap()
+        rule.onNodeWithText("cat").tap()
+        rule.onNodeWithText(CAT).tap()
+        rule.onNodeWithText("Xem kết quả", ignoreCase = true).tap()
+        waitForText("2 / 2")
+
+        runBlocking { assertEquals(2, db.quizDao().observeSessions().first().size) }
+    }
+
+    @Test
+    fun listeningWithoutEnglishVoice_explainsInsteadOfStayingSilent() {
+        searchAndSave("apple")
+        searchAndSave("cat")
+        speech.value = SpeechStatus.UNAVAILABLE
+        tab("Trắc nghiệm").tap()
+        openMode("Nghe và gõ")
+        waitForText("Máy chưa đọc được tiếng Anh")
+        assertEquals(emptyList<String>(), spoken)
+        rule.onNodeWithText("Quay lại").tap()
+
+        // Cài giọng xong bấm Thử lại thì làm bài được và từ được đọc.
+        openMode("Nghe và gõ")
+        waitForText("Máy chưa đọc được tiếng Anh")
+        rule.onNodeWithText("Thử lại", ignoreCase = true).tap()
+        waitForText("Câu 1 / 2")
+        assertEquals(1, spoken.size)
+
+        // Giọng hỏng giữa bài: câu chưa trả lời bị chặn, không tính sai; thoát thì hỏi lại.
+        rule.onNode(hasSetTextAction()).performTextInput(spoken.last())
+        rule.onNodeWithText("Kiểm tra", ignoreCase = true).tap()
+        waitForText("Chính xác!")
+        speech.value = SpeechStatus.UNAVAILABLE
+        rule.onNodeWithText("Câu tiếp", ignoreCase = true).tap()
+        waitForText("Máy chưa đọc được tiếng Anh")
+        rule.onNodeWithText("Quay lại").tap()
+        waitForText("Thoát bài đang làm?")
+        rule.onNodeWithText("Thoát").tap()
+        waitForText("Chọn chế độ")
+        runBlocking { assertEquals(0, db.quizDao().observeSessions().first().size) }
+    }
+
     // ---- Thao tác ----
+
+    private fun openMode(title: String) {
+        waitForText("Chọn chế độ")
+        rule.onNode(hasText(title) and hasClickAction()).tap()
+    }
+
 
     private fun search(word: String) {
         waitForText("Tra từ điển")
@@ -232,18 +353,46 @@ class MainFlowTest {
      */
     private fun SemanticsNodeInteraction.tap() = assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
 
+    @Test
+    fun filterNotebookAndStudyByDeck() {
+        searchAndSave("apple")
+        searchAndSave("cat")
+        tab("Sổ từ").tap()
+        waitForText(APPLE)
+
+        // Hộp thoại có ô nhập không bao giờ "idle" trên Robolectric (xem DeckDialogsTest) nên xếp bộ qua repository.
+        runBlocking {
+            val decks = DeckRepositoryImpl(db.deckDao())
+            val id = (decks.create("IELTS") as DeckResult.Saved).id
+            decks.setDecks("apple", setOf(id))
+        }
+
+        val deckChip = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("IELTS")
+        waitUntil("chip IELTS có 1 từ") { rule.onAllNodes(deckChip and hasText("1")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(deckChip).tap()
+        waitUntil("chỉ còn apple") { !exists(CAT) && exists(APPLE) }
+
+        tab("Thẻ lật").tap()
+        waitForText("Thẻ 1 / 2")
+        rule.onNode(deckChip).tap()
+        waitForText("Thẻ 1 / 1")
+        waitForText("apple")
+    }
+
     private fun exists(text: String, substring: Boolean = false) =
         // Tiêu đề trên thanh đầu in hoa, nên so không phân biệt hoa / thường.
         rule.onAllNodes(hasText(text, substring = substring, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty()
 
     /** Room và ViewModel chạy bất đồng bộ, nên chờ chữ xuất hiện thay vì kiểm tra ngay. */
-    private fun waitForText(text: String, substring: Boolean = false) {
+    private fun waitForText(text: String, substring: Boolean = false) = waitUntil("\"$text\"") { exists(text, substring) }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
         // Robolectric: test chạy trên main thread, nên tự xử lý việc Room / coroutine gửi về main và
         // tự đẩy đồng hồ khung hình để hiệu ứng chuyển màn của NavHost chạy xong.
         val deadline = System.currentTimeMillis() + TIMEOUT
-        while (!exists(text, substring)) {
+        while (!condition()) {
             if (System.currentTimeMillis() > deadline) {
-                throw AssertionError("Không thấy \"$text\". Màn hình:\n" + rule.onRoot().printToString())
+                throw AssertionError("Không thấy $what. Màn hình:\n" + rule.onRoot().printToString())
             }
             ShadowLooper.idleMainLooper()
             rule.mainClock.advanceTimeBy(FRAME_MS)

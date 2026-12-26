@@ -1,5 +1,7 @@
 package com.uit.vocabbuilder.ui.search
 
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.graphics.Color
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +70,7 @@ private val SUGGESTIONS = listOf("hello", "serendipity", "resilient", "ubiquitou
  * để màn này còn được mở lại từ danh sách đã lưu / lịch sử.
  */
 @Composable
-fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
+fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit, onOpenSettings: () -> Unit) {
     val history by vm.history.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     val highlights by vm.highlights.collectAsStateWithLifecycle()
@@ -111,6 +113,7 @@ fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit) {
         },
         onDeleteHistory = vm::delete,
         onClearHistory = vm::clear,
+        onOpenSettings = onOpenSettings,
     )
 }
 
@@ -128,11 +131,20 @@ fun SearchScreenContent(
     onOpenHistory: (String) -> Unit = {},
     onDeleteHistory: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-    KitHeader(title = stringResource(R.string.search_title), subtitle = stringResource(R.string.search_subtitle))
+    KitHeader(
+        title = stringResource(R.string.search_title),
+        subtitle = stringResource(R.string.search_subtitle),
+        actions = {
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Default.Settings, stringResource(R.string.settings_title), tint = Color.White)
+            }
+        },
+    )
     Column(
         Modifier
             .fillMaxSize()

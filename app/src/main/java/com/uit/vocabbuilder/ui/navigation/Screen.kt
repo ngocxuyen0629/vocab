@@ -1,5 +1,6 @@
 package com.uit.vocabbuilder.ui.navigation
 
+import com.uit.vocabbuilder.ui.quiz.QuizMode
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,15 @@ object Routes {
     const val FLASHCARD = "flashcard"
     const val QUIZ = "quiz"
     const val STATISTICS = "statistics"
+
+    /** Màn con, mở từ nút bánh răng ở Tra từ; không phải tab. */
+    const val SETTINGS = "settings"
+
+    const val MODE_ARG = "mode"
+    const val QUIZ_PLAY = "quizPlay/{$MODE_ARG}"
+
+    /** Route làm bài ở một chế độ (xem [com.uit.vocabbuilder.ui.quiz.QuizMode]). */
+    fun quizPlay(mode: QuizMode) = "quizPlay/${mode.name}"
 
     const val WORD_ARG = "text"
     const val WORD_DETAIL = "word/{$WORD_ARG}"
