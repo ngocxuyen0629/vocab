@@ -35,6 +35,7 @@ import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.settings.AppSettings
 import com.uit.vocabbuilder.domain.settings.SettingsRepository
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     )
                     false -> MainContent(
                         dictionaryRepository = { app.dictionaryRepository },
+                        translationRepository = { app.translationRepository },
                         savedWordRepository = app.savedWordRepository,
                         searchHistoryRepository = app.searchHistoryRepository,
                         suggestionRepository = app.suggestionRepository,
@@ -139,6 +141,7 @@ private val NavScrimDark = Color(0x801B1B1B).toArgb()
 @Composable
 internal fun MainContent(
     dictionaryRepository: () -> DictionaryRepository,
+    translationRepository: () -> TranslationRepository,
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
     suggestionRepository: WordSuggestionRepository,
@@ -176,6 +179,7 @@ internal fun MainContent(
             AppNavigation(
                 navController = navController,
                 dictionaryRepository = dictionaryRepository,
+                translationRepository = translationRepository,
                 savedWordRepository = savedWordRepository,
                 searchHistoryRepository = searchHistoryRepository,
                 suggestionRepository = suggestionRepository,

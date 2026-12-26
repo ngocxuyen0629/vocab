@@ -29,6 +29,7 @@ import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
 import com.uit.vocabbuilder.domain.study.StudyStreak
 import com.uit.vocabbuilder.ui.common.factory
@@ -52,6 +53,7 @@ fun AppNavigation(
     navController: NavHostController,
     // Hàm thay vì giá trị: chỉ tạo repository khi mở màn Chi tiết (xem VocabApp.dictionaryRepository).
     dictionaryRepository: () -> DictionaryRepository,
+    translationRepository: () -> TranslationRepository,
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
     suggestionRepository: WordSuggestionRepository,
@@ -94,7 +96,9 @@ fun AppNavigation(
             val text = entry.arguments?.getString(Routes.WORD_ARG).orEmpty()
             WordDetailScreen(
                 vm = viewModel(factory = factory {
-                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository, searchHistoryRepository)
+                    WordDetailViewModel(
+                        text, dictionaryRepository(), savedWordRepository, searchHistoryRepository, translationRepository(),
+                    )
                 }),
                 speaker = speaker,
                 onBack = { if (entry.isResumed()) navController.popBackStack() },

@@ -40,6 +40,7 @@ import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
 import com.uit.vocabbuilder.domain.model.Meaning
+import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.WordSuggestionRepository
@@ -94,6 +95,7 @@ class MainFlowTest {
             VocabBuilderTheme {
                 MainContent(
                     dictionaryRepository = { dictionary },
+                    translationRepository = { FakeTranslationRepository { TranslationResult.Unavailable } },
                     savedWordRepository = SavedWordRepositoryImpl(db.wordDao()),
                     searchHistoryRepository = SearchHistoryRepositoryImpl(db.searchHistoryDao()),
                     // Gợi ý khi gõ gọi mạng: tắt trong test để chạy offline.

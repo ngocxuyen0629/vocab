@@ -21,9 +21,10 @@ Hai việc khác nhau, theo issue #4 (S1), #12 (S3), #15 (S4):
 | Thẻ lật (flashcard) | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#16) |
 | Trắc nghiệm từ danh sách đã lưu | S1 (dùng `SavedWordRepository`) | Đã có bản cơ bản; hoàn thiện ở S4 (#17) |
 | Lưu phiên quiz, kết quả, thống kê | S1, bổ sung S4 | Tầng dữ liệu đã làm ở S4 (#15); màn Result/Statistics ở #18 |
+| Dịch nghĩa sang tiếng Việt | S6 | Đã làm ở S6 (#49): MyMemory qua `TranslationRepository`, bản dịch tự động, không lưu vào DB |
 
 **Ngoài phạm vi (không làm trong đồ án):** đăng nhập/tài khoản, đồng bộ đám mây,
-dịch nghĩa sang tiếng Việt qua API, chế độ offline cho việc tra từ mới.
+chế độ offline cho việc tra từ mới.
 
 ## 2. Kiến trúc MVVM
 

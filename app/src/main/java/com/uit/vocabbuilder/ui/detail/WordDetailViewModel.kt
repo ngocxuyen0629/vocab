@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
 import com.uit.vocabbuilder.domain.model.SaveResult
+import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
+import com.uit.vocabbuilder.domain.repository.TranslationRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +29,16 @@ sealed interface LookupState {
     data class Error(val error: LookupError) : LookupState
 }
 
+/** Bản dịch tiếng Việt, tách khỏi [LookupState] để chậm hoặc lỗi không chặn nghĩa tiếng Anh. */
+sealed interface TranslationState {
+    data object Loading : TranslationState
+    data class Found(val text: String) : TranslationState
+    data object Unavailable : TranslationState
+
+    /** Không có nghĩa tiếng Việt đáng tin (từ mượn, kết quả lạc đề): ẩn dòng dịch, không cho thử lại. */
+    data object None : TranslationState
+}
+
 /** Thông báo một lần (snackbar) sau khi bấm Lưu / Bỏ lưu / Yêu thích. */
 sealed interface DetailMessage {
     val word: String
@@ -42,6 +54,7 @@ sealed interface DetailMessage {
 data class WordDetailUiState(
     val query: String,
     val lookup: LookupState = LookupState.Loading,
+    val translation: TranslationState = TranslationState.Loading,
     val isSaved: Boolean = false,
     /** Chỉ có ý nghĩa khi [isSaved]; bỏ lưu là mất luôn đánh dấu. */
     val isFavorite: Boolean = false,
@@ -55,6 +68,7 @@ class WordDetailViewModel(
     private val dictionary: DictionaryRepository,
     private val savedWords: SavedWordRepository,
     private val history: SearchHistoryRepository,
+    private val translator: TranslationRepository,
 ) : ViewModel() {
 
     private val content = MutableStateFlow(WordDetailUiState(query = query))
@@ -73,6 +87,7 @@ class WordDetailViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), content.value)
 
     private var lookupJob: Job? = null
+    private var translationJob: Job? = null
 
     init {
         load()
@@ -82,6 +97,7 @@ class WordDetailViewModel(
 
     private fun load() {
         lookupJob?.cancel()
+        translationJob?.cancel()
         lookupJob = viewModelScope.launch {
             content.update { it.copy(lookup = LookupState.Loading) }
             val result = dictionary.lookup(query)
@@ -93,10 +109,29 @@ class WordDetailViewModel(
                 is LookupResult.Failed -> offlineFallback(result.error)
             }
             content.update { it.copy(lookup = lookup) }
+            if (lookup is LookupState.Success) translate(lookup.detail.text)
             // Chỉ ghi khi từ điển trả Found (không ghi bản offline lấy từ Room), sau khi đã hiện kết quả.
             // Là việc phụ nên repository tự nuốt lỗi (architecture.md 4.2).
             if (result is LookupResult.Found) history.record(result.detail.text)
         }
+    }
+
+    private fun translate(word: String) {
+        translationJob?.cancel()
+        translationJob = viewModelScope.launch {
+            content.update { it.copy(translation = TranslationState.Loading) }
+            val translation = when (val r = translator.toVietnamese(word)) {
+                is TranslationResult.Found -> TranslationState.Found(r.text)
+                TranslationResult.Unavailable -> TranslationState.Unavailable
+                TranslationResult.NoTranslation -> TranslationState.None
+            }
+            content.update { it.copy(translation = translation) }
+        }
+    }
+
+    fun retryTranslation() {
+        val detail = (content.value.lookup as? LookupState.Success)?.detail ?: return
+        translate(detail.text)
     }
 
     /**
