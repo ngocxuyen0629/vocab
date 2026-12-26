@@ -47,7 +47,6 @@ import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.common.screenEdges
 import com.uit.vocabbuilder.ui.navigation.AppNavigation
 import com.uit.vocabbuilder.ui.navigation.BottomNavigationBar
-import com.uit.vocabbuilder.ui.common.AppBackground
 import com.uit.vocabbuilder.ui.navigation.Routes
 import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
@@ -62,8 +61,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Chỉ đọc khi mở mới: xoay màn hình thì activity dựng lại với cùng intent và không được mở lại từ cũ.
-        if (savedInstanceState == null) openWord = wordFrom(intent)
+        // Mở mới thì đọc từ trong intent. Dựng lại (xoay máy) thì lấy từ còn đang chờ mở, ví dụ đang ở màn
+        // Chào mừng; không đọc lại intent để khỏi mở lại từ cũ.
+        openWord = if (savedInstanceState == null) wordFrom(intent) else savedInstanceState.getString(KEY_OPEN_WORD)
         val app = application as VocabApp
         drawBehindSystemBars(app.settingsRepository.settings.value.theme == ThemeMode.DARK)
         val welcome = WelcomePrefs(this)
@@ -126,6 +126,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_OPEN_WORD, openWord)
+    }
+
     /** Activity đang chạy (singleTop) mà widget được bấm tiếp: mở từ mới. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -133,12 +138,15 @@ class MainActivity : ComponentActivity() {
         wordFrom(intent)?.let { openWord = it }
     }
 
-    private fun wordFrom(intent: Intent?): String? =
-        intent?.getStringExtra(EXTRA_WORD)?.trim()?.takeIf { it.isNotEmpty() }
+    /** Mở lại từ Recents thì hệ thống đưa lại intent cũ của widget, nên bỏ qua từ trong đó. */
+    private fun wordFrom(intent: Intent): String? =
+        intent.takeIf { it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
+            ?.getStringExtra(EXTRA_WORD)?.trim()?.takeIf { it.isNotEmpty() }
 
     companion object {
         /** Intent extra: từ cần tra ngay khi mở app (widget Từ của ngày). */
         const val EXTRA_WORD = "com.uit.vocabbuilder.extra.WORD"
+        private const val KEY_OPEN_WORD = "openWord"
     }
 }
 
@@ -189,7 +197,11 @@ internal fun MainContent(
     LaunchedEffect(openWord) {
         // Widget Từ của ngày: tra thẳng từ đó.
         openWord?.let {
-            navController.navigate(Routes.wordDetail(it))
+            // Đang xem đúng từ đó (bấm widget lần nữa) thì không chồng thêm màn.
+            val current = navController.currentBackStackEntry
+            val showing = current?.destination?.route == Routes.WORD_DETAIL &&
+                current.arguments?.getString(Routes.WORD_ARG) == it
+            if (!showing) navController.navigate(Routes.wordDetail(it))
             onWordOpened()
         }
     }

@@ -45,7 +45,7 @@ class WordOfDayWidgetProvider : AppWidgetProvider() {
     private fun views(context: Context, word: String): RemoteViews {
         val open = PendingIntent.getActivity(
             context,
-            0,
+            OPEN_REQUEST_CODE,
             Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_WORD, word)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -74,5 +74,8 @@ class WordOfDayWidgetProvider : AppWidgetProvider() {
 
     private companion object {
         const val ACTION_REFRESH = "com.uit.vocabbuilder.widget.REFRESH"
+
+        // Khác 0 của thông báo nhắc học: trùng request code thì hai PendingIntent là một và ghi đè extra của nhau.
+        const val OPEN_REQUEST_CODE = 1
     }
 }

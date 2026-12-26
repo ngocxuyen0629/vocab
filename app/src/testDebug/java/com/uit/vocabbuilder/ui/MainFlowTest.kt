@@ -134,6 +134,18 @@ class MainFlowTest {
     }
 
     @Test
+    fun widgetWordTappedAgain_doesNotStackDetailScreens() {
+        rule.runOnIdle { openWord = "apple" }
+        waitForText(APPLE)
+        rule.runOnIdle { openWord = "apple" }
+        waitUntil("từ widget được nhận") { openWord == null }
+
+        // Một lần Quay lại là về thẳng Tra từ.
+        rule.onNodeWithContentDescription("Quay lại").tap()
+        waitForText("Tra từ điển")
+    }
+
+    @Test
     fun searchSaveStudyQuizAndReviewStatistics() {
         // Tra và lưu hai từ.
         searchAndSave("apple")
