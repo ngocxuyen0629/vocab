@@ -21,6 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
@@ -276,7 +280,11 @@ private fun TypingPlaying(
     val buttons: @Composable () -> Unit = {
         TypingButtons(state, canCheck = text.isNotBlank(), onCheck = { onSubmit(text) }, onSkip, onNext)
     }
+    val field = remember { BringIntoViewRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Bàn phím mở làm màn thấp lại (xoay ngang): cuộn để ô đang nhập không bị che.
+        LaunchedEffect(maxHeight, fieldFocused) { if (fieldFocused) field.bringIntoView() }
         // Nút nằm ngoài vùng cuộn để luôn thấy được khi bàn phím đang mở; màn quá thấp thì ưu tiên ô nhập. Ô nhập
         // phải ở nguyên một chỗ trong cây Compose, không thì mở bàn phím làm nó mất focus.
         val pinned = maxHeight >= PIN_BUTTONS_FROM
@@ -325,7 +333,10 @@ private fun TypingPlaying(
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { onSubmit(text) }),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewRequester(field)
+                        .onFocusChanged { fieldFocused = it.isFocused },
                 )
                 if (!pinned) buttons()
             }
