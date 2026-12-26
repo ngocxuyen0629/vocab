@@ -3,4 +3,8 @@
     <color name="ic_launcher_background">#1690D6</color>
     <!-- Nền cửa sổ trước khi Compose vẽ (khớp LightBackground), tránh chớp trắng. -->
     <color name="window_background">#F7F9FB</color>
+    <!-- Widget Từ của ngày -->
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#1D2733</color>
+    <color name="widget_label">#5F6B79</color>
 </resources>
