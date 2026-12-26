@@ -14,8 +14,11 @@ import com.uit.vocabbuilder.data.repository.ProgressRepositoryImpl
 import com.uit.vocabbuilder.data.repository.QuizRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SavedWordRepositoryImpl
 import com.uit.vocabbuilder.data.repository.SearchHistoryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.VerifiedSuggestionRepository
 import com.uit.vocabbuilder.data.repository.WordRepository
 import com.uit.vocabbuilder.data.repository.WordSuggestionRepositoryImpl
+import com.uit.vocabbuilder.data.translate.MlKitTranslator
+import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
@@ -80,8 +83,13 @@ class VocabApp : Application() {
     private val api: DictionaryApi by lazy { retrofit(DictionaryApi.BASE_URL).create(DictionaryApi::class.java) }
 
     val suggestionRepository: WordSuggestionRepository by lazy {
-        WordSuggestionRepositoryImpl(retrofit(SuggestionApi.BASE_URL).create(SuggestionApi::class.java))
+        VerifiedSuggestionRepository(
+            WordSuggestionRepositoryImpl(retrofit(SuggestionApi.BASE_URL).create(SuggestionApi::class.java)),
+            DictionaryRepositoryImpl(api),
+        )
     }
+
+    val translator: Translator by lazy { MlKitTranslator() }
 
     lateinit var dictionaryRepository: DictionaryRepository
         private set

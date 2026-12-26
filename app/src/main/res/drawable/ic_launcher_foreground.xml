@@ -7,8 +7,8 @@
     <!-- Logo (xem ic_logo.xml) thu vào vùng an toàn 66dp của adaptive icon; nền xanh ở ic_launcher_background. -->
     <group android:scaleX="0.55" android:scaleY="0.55" android:translateX="21" android:translateY="21">
         <path android:fillColor="#FFFFFF" android:pathData="M60,58C50.6,51.6 36,48.8 23.4,51C20,51.6 18.3,54 18.3,57.2V91.4C18.3,95.2 21,97.5 24.8,97C37,95.6 47,97.5 55.8,102.2C58.6,103.6 61.4,103.6 64.2,102.2C73,97.5 83,95.6 95.2,97C99,97.5 101.7,95.2 101.7,91.4V57.2C101.7,54 100,51.6 96.6,51C84,48.8 69.4,51.6 60,58Z" />
-        <path android:strokeColor="#1690D6" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M60,64V98M34.2,68C39.4,68 44.1,69.4 48.3,71.3M34.2,76.4C39.4,76.4 44.1,77.8 48.3,79.7M71.7,71.3C75.9,69.4 80.6,68 85.8,68M71.7,79.7C75.9,77.8 80.6,76.4 85.8,76.4" />
+        <path android:strokeColor="#2F7D16" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M60,64V98M34.2,68C39.4,68 44.1,69.4 48.3,71.3M34.2,76.4C39.4,76.4 44.1,77.8 48.3,79.7M71.7,71.3C75.9,69.4 80.6,68 85.8,68M71.7,79.7C75.9,77.8 80.6,76.4 85.8,76.4" />
         <path android:fillColor="#FFFFFF" android:pathData="M51.6,15.9H69.4C75.5,15.9 79.7,20.2 79.7,26.3V34.7C79.7,40.8 75.5,45 69.4,45H60L52,50.6C50.6,51.6 48.8,50.6 49.2,48.8L50.2,45C44.5,44.5 40.8,40.8 40.8,34.7V26.3C40.8,20.2 45,15.9 51.6,15.9Z" />
-        <path android:fillColor="#1690D6" android:fillType="evenOdd" android:pathData="M58.6,22H61.9C62.8,22 63.3,22.5 63.8,23.9L68.9,37C69.4,38.4 68.4,39.4 67,39.4C66.1,39.4 65.6,38.9 65.2,38L64.2,35.2H56.3L55.3,38C54.8,38.9 54.4,39.4 53.4,39.4C52,39.4 51.1,38.4 51.6,37L56.7,23.9C57.2,22.5 57.7,22 58.6,22ZM57.7,31.9H62.8L60.2,25.3Z" />
+        <path android:fillColor="#2F7D16" android:fillType="evenOdd" android:pathData="M58.6,22H61.9C62.8,22 63.3,22.5 63.8,23.9L68.9,37C69.4,38.4 68.4,39.4 67,39.4C66.1,39.4 65.6,38.9 65.2,38L64.2,35.2H56.3L55.3,38C54.8,38.9 54.4,39.4 53.4,39.4C52,39.4 51.1,38.4 51.6,37L56.7,23.9C57.2,22.5 57.7,22 58.6,22ZM57.7,31.9H62.8L60.2,25.3Z" />
     </group>
 </vector>

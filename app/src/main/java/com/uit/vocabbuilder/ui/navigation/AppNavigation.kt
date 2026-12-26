@@ -22,6 +22,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
@@ -63,7 +64,8 @@ fun AppNavigation(
     speaker: Speaker,
     settingsRepository: SettingsRepository,
     onReminderChanged: (AppSettings) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    translator: () -> Translator? = { null },
 ) {
     NavHost(
         navController = navController,
@@ -77,6 +79,7 @@ fun AppNavigation(
                     if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
                 },
                 onOpenSettings = { if (entry.isResumed()) navController.navigate(Routes.SETTINGS) },
+                onOpenTab = { route -> if (entry.isResumed()) navController.navigateToTab(route) },
             )
         }
         composable(Routes.SETTINGS) { entry ->
@@ -94,7 +97,7 @@ fun AppNavigation(
             val text = entry.arguments?.getString(Routes.WORD_ARG).orEmpty()
             WordDetailScreen(
                 vm = viewModel(factory = factory {
-                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository, searchHistoryRepository)
+                    WordDetailViewModel(text, dictionaryRepository(), savedWordRepository, searchHistoryRepository, translator())
                 }),
                 speaker = speaker,
                 onBack = { if (entry.isResumed()) navController.popBackStack() },

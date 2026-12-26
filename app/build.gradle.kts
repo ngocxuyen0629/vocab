@@ -61,6 +61,9 @@ dependencies {
     implementation(libs.retrofit.gson)
     implementation(libs.okhttp.logging)
 
+    // Dịch nghĩa sang tiếng Việt ngay trên máy (tải gói ngôn ngữ một lần).
+    implementation(libs.mlkit.translate)
+
     debugImplementation(libs.androidx.compose.ui.tooling)
     // Activity rỗng để test UI dựng giao diện (chỉ bản debug).
     debugImplementation(libs.androidx.compose.ui.test.manifest)

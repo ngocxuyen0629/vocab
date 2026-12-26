@@ -1,7 +1,6 @@
 package com.uit.vocabbuilder.ui.common
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,8 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -88,7 +87,7 @@ val WindowInsets.Companion.screenEdges: WindowInsets
 fun Modifier.softShadow(shape: Shape, elevation: Dp = 4.dp): Modifier =
     shadow(elevation, shape, clip = false, ambientColor = Color(0x14000000), spotColor = Color(0x1F000000))
 
-/** Thẻ trắng viền mảnh; [onClick] null thì thẻ không bấm được. */
+/** Thẻ trắng bo tròn viền nhạt; [onClick] null thì thẻ không bấm được. */
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
@@ -100,7 +99,7 @@ fun SoftCard(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Column(
             Modifier
@@ -140,10 +139,12 @@ fun PillButton(
                         .background(MaterialTheme.colorScheme.surface)
                         .border(2.dp, primary, shape)
                 } else {
-                    Modifier.background(primary)
+                    // Mép đậm phía dưới cho cảm giác nút nổi.
+                    Modifier.background(lerp(primary, Color.Black, 0.28f))
                 },
             )
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (outlined) Modifier else Modifier.padding(bottom = 4.dp).background(primary, shape)),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -157,11 +158,10 @@ fun PillButton(
             }
             // Màn hẹp / chữ lớn: nhãn xuống 2 dòng (nút cao lên) thay vì bị cắt.
             Text(
-                text.uppercase(),
+                text,
                 color = content,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = if (height >= 52.dp) 15.sp else 13.sp,
-                letterSpacing = 0.8.sp,
+                fontSize = if (height >= 52.dp) 16.sp else 14.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -175,10 +175,9 @@ fun PillButton(
 }
 
 /**
- * Thanh đầu màu đặc có viền sóng ở dưới (UI kit). Vẽ cả phần dưới thanh trạng thái.
- * [title] in hoa giãn chữ, [subtitle] nhỏ bên dưới, [onBack] hiện nút quay lại; [content] thay cho
- * tiêu đề khi màn cần phần đầu riêng (vd. từ + nút loa ở Chi tiết từ).
- * [compact] cho màn thấp (xoay ngang, đang mở bàn phím): tiêu đề nằm cùng hàng nút quay lại, bỏ viền sóng.
+ * Thanh đầu: xanh non chuyển dần xuống màu nền. Vẽ cả phần dưới thanh trạng thái.
+ * [onBack] hiện nút quay lại tròn; [content] thay cho tiêu đề khi màn cần phần đầu riêng.
+ * [compact] cho màn thấp (xoay ngang, đang mở bàn phím): tiêu đề nằm cùng hàng nút quay lại.
  */
 @Composable
 fun KitHeader(
@@ -191,27 +190,28 @@ fun KitHeader(
     actions: @Composable RowScope.() -> Unit = {},
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val header = LocalHeaderColor.current
-    val below = LocalBackgroundColor.current
     Column(
         modifier
             .fillMaxWidth()
-            .background(header)
+            .background(Brush.verticalGradient(listOf(LocalHeaderColor.current, LocalBackgroundColor.current)))
             .statusBarsPadding(),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 4.dp),
+                .height(56.dp)
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, backDescription, tint = Color.White)
-                }
-            } else {
-                Spacer(Modifier.width(12.dp))
+                CircleIconButton(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    backDescription,
+                    onBack,
+                    size = 44.dp,
+                    container = MaterialTheme.colorScheme.surface,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
             }
             if (compact && title != null) {
                 HeaderTitle(title, Modifier.weight(1f))
@@ -230,68 +230,33 @@ fun KitHeader(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .padding(top = 0.dp),
+                    .padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 HeaderTitle(title)
                 if (subtitle != null) {
                     Text(
-                        subtitle.uppercase(),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        letterSpacing = 1.2.sp,
+                        subtitle,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                Box(
-                    Modifier
-                        .padding(top = 12.dp)
-                        .fillMaxWidth(0.6f)
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.35f)),
-                )
             }
         }
-        Wave(below, Modifier.fillMaxWidth().height(40.dp))
     }
 }
 
 @Composable
 private fun HeaderTitle(title: String, modifier: Modifier = Modifier) {
     Text(
-        title.uppercase(),
-        color = Color.White,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 18.sp,
-        letterSpacing = 2.sp,
+        title,
+        color = MaterialTheme.colorScheme.onBackground,
+        style = MaterialTheme.typography.headlineSmall,
         textAlign = TextAlign.Center,
         modifier = modifier.semantics { heading() },
     )
-}
-
-/** Hai lớp sóng: lớp trắng mờ phía sau, lớp màu nền phía trước nối liền với phần thân màn. */
-@Composable
-private fun Wave(fill: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val back = Path().apply {
-            moveTo(0f, h * 0.45f)
-            cubicTo(w * 0.18f, h * 0.05f, w * 0.38f, h * 0.85f, w * 0.58f, h * 0.45f)
-            cubicTo(w * 0.75f, h * 0.12f, w * 0.9f, h * 0.2f, w, h * 0.35f)
-            lineTo(w, h); lineTo(0f, h); close()
-        }
-        val front = Path().apply {
-            moveTo(0f, h * 0.7f)
-            cubicTo(w * 0.22f, h * 0.3f, w * 0.42f, h * 1.05f, w * 0.64f, h * 0.62f)
-            cubicTo(w * 0.8f, h * 0.35f, w * 0.92f, h * 0.5f, w, h * 0.6f)
-            lineTo(w, h); lineTo(0f, h); close()
-        }
-        drawPath(back, Color.White.copy(alpha = 0.28f))
-        drawPath(front, fill)
-    }
 }
 
 /** Nhãn nhỏ in hoa giãn chữ phía trên một nhóm (vd. "TRA GẦN ĐÂY"). */
@@ -345,7 +310,7 @@ fun Pill(
 ) {
     Row(
         modifier
-            .background(container, RoundedCornerShape(6.dp))
+            .background(container, RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

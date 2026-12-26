@@ -41,7 +41,8 @@ class ContrastTest {
 
     @Test
     fun headerTitle() {
-        check("light header", Color.White, Blue, min = 3f)
-        check("dark header", Color.White, HeaderDark)
+        check("light header", LightColorScheme.onBackground, Sky)
+        check("dark header", DarkColorScheme.onBackground, HeaderDark)
+        check("hero card", Color.White, Forest)
     }
 }

@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.uit.vocabbuilder.domain.Speaker
+import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
@@ -50,7 +51,6 @@ import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 import com.uit.vocabbuilder.ui.theme.isDark
-import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
 import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
@@ -58,22 +58,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as VocabApp
         drawBehindSystemBars(app.settingsRepository.settings.value.theme == ThemeMode.DARK)
-        val welcome = WelcomePrefs(this)
         setContent {
             val settings by app.settingsRepository.settings.collectAsStateWithLifecycle()
             val dark = settings.theme.isDark()
             SideEffect { drawBehindSystemBars(dark) }
             VocabBuilderTheme(darkTheme = dark) {
-                // null = đang kiểm tra (prefs + sổ từ, chạy nền); chỉ vẽ nền trong lúc chờ.
-                var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
-                LaunchedEffect(Unit) {
-                    if (showWelcome == null) showWelcome = welcome.shouldShow(app.savedWordRepository)
-                }
+                // Màn Chào mừng hiện mỗi lần mở app; xoay màn hình thì không hiện lại.
+                var showWelcome by rememberSaveable { mutableStateOf(true) }
                 // Xin quyền thông báo (Android 13+) một lần, sau khi qua màn Chào mừng.
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 LaunchedEffect(showWelcome) {
-                    if (showWelcome == false && settings.reminderEnabled &&
+                    if (!showWelcome && settings.reminderEnabled &&
                         NotificationPermission.shouldAsk(this@MainActivity)
                     ) {
                         NotificationPermission.markAsked(this@MainActivity)
@@ -82,20 +78,16 @@ class MainActivity : ComponentActivity() {
                 }
                 // Tab mở ngay sau màn Chào mừng; null = tab mặc định (Tra từ).
                 var startTab by rememberSaveable { mutableStateOf<String?>(null) }
-                when (showWelcome) {
-                    null -> AppBackground(Modifier.fillMaxSize()) {}
-                    true -> WelcomeScreen(
-                        onStart = {
-                            welcome.markDone()
-                            showWelcome = false
-                        },
+                if (showWelcome) {
+                    WelcomeScreen(
+                        onStart = { showWelcome = false },
                         onContinue = {
-                            welcome.markDone()
                             startTab = Screen.Saved.route
                             showWelcome = false
                         },
                     )
-                    false -> MainContent(
+                } else {
+                    MainContent(
                         dictionaryRepository = { app.dictionaryRepository },
                         savedWordRepository = app.savedWordRepository,
                         searchHistoryRepository = app.searchHistoryRepository,
@@ -110,6 +102,7 @@ class MainActivity : ComponentActivity() {
                         onReminderChanged = { ReminderScheduler.reschedule(app, it) },
                         startTab = startTab,
                         onStartTabOpened = { startTab = null },
+                        translator = { app.translator },
                     )
                 }
             }
@@ -122,8 +115,8 @@ class MainActivity : ComponentActivity() {
  * qua `WindowInsets.ime` thay vì đẩy cả cửa sổ lên.
  */
 private fun ComponentActivity.drawBehindSystemBars(dark: Boolean) = enableEdgeToEdge(
-    // Thanh đầu luôn xanh nên biểu tượng thanh trạng thái luôn trắng.
-    statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
+    // Thanh đầu nhạt ở bản sáng, đậm ở bản tối: biểu tượng thanh trạng thái đổi theo.
+    statusBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark },
     // Nút điều hướng phải đọc được trên thanh tab trắng / tối của app.
     navigationBarStyle = SystemBarStyle.auto(NavScrimLight, NavScrimDark) { dark },
 )
@@ -152,6 +145,8 @@ internal fun MainContent(
     onReminderChanged: (AppSettings) -> Unit,
     startTab: String? = null,
     onStartTabOpened: () -> Unit = {},
+    // Null trong test: không dịch.
+    translator: () -> Translator? = { null },
 ) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
@@ -187,6 +182,7 @@ internal fun MainContent(
                 speaker = speaker,
                 settingsRepository = settingsRepository,
                 onReminderChanged = onReminderChanged,
+                translator = translator,
                 // Chừa chỗ bàn phím cho mọi màn; phần thanh dưới đã chừa thì không cộng lần nữa.
                 modifier = Modifier
                     .padding(innerPadding)

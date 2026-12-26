@@ -10,10 +10,9 @@
     <string name="nav_statistics">Thống kê</string>
 
     <!-- Màn Chào mừng (lần đầu mở app) -->
-    <string name="welcome_title">Vocab Builder</string>
-    <string name="welcome_tagline">Tra từ. Lưu từ. Nhớ lâu.</string>
+    <string name="welcome_headline">Tra từ. Lưu từ.\nNhớ thật lâu.</string>
     <string name="welcome_body">Học từ vựng tiếng Anh mỗi ngày với thẻ lật, trắc nghiệm và thống kê tiến bộ.</string>
-    <string name="welcome_start">Bắt đầu</string>
+    <string name="welcome_start">Bắt đầu học</string>
     <string name="welcome_has_words">Đã có sổ từ?</string>
     <string name="welcome_continue">Tiếp tục học</string>
 
@@ -33,6 +32,11 @@
     <string name="home_streak">Chuỗi ngày học</string>
     <string name="home_streak_days">🔥 %1$d ngày</string>
     <string name="home_streak_none">Học hôm nay để bắt đầu</string>
+    <string name="home_greeting">Chào bạn!</string>
+    <string name="home_greeting_body">Hôm nay mình học thêm vài từ nhé.</string>
+    <string name="home_word_of_day_action">Xem nghĩa</string>
+    <string name="home_streak_count">%1$d ngày liên tiếp</string>
+    <string name="home_quick_practice">Luyện tập nhanh</string>
     <string name="search_suggestions">Thử tra</string>
 
     <!-- Cài đặt (S6 #56) -->
@@ -85,6 +89,7 @@
     <string name="detail_example">Ví dụ: “%1$s”</string>
     <string name="detail_no_definitions">Từ này chưa có định nghĩa nào.</string>
     <string name="detail_retry">Thử lại</string>
+    <string name="detail_translation_failed">Chưa dịch được sang tiếng Việt. Kiểm tra mạng rồi tra lại từ này.</string>
     <string name="detail_search_other">Tra từ khác</string>
     <string name="detail_unknown_part_of_speech">khác</string>
 
@@ -181,6 +186,7 @@
     <string name="flashcard_empty_deck_title">Bộ này chưa có từ</string>
     <string name="flashcard_empty_deck_body">Mở Sổ từ và bấm nút nhãn trên thẻ từ để xếp từ vào bộ.</string>
     <string name="flashcard_study_all">Học cả sổ</string>
+    <string name="flashcard_example_title">Câu ví dụ</string>
     <string name="flashcard_progress">Thẻ %1$d / %2$d</string>
     <string name="flashcard_tap_to_flip">Chạm để lật thẻ</string>
     <string name="flashcard_side_front">Mặt trước: từ</string>

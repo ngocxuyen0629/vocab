@@ -2,6 +2,7 @@ package com.uit.vocabbuilder.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
 import com.uit.vocabbuilder.domain.model.SaveResult
@@ -47,6 +48,9 @@ data class WordDetailUiState(
     val isFavorite: Boolean = false,
     val saving: Boolean = false,
     val message: DetailMessage? = null,
+    /** Bản tiếng Việt theo đoạn tiếng Anh gốc (từ và từng định nghĩa), điền dần khi dịch xong. */
+    val translations: Map<String, String> = emptyMap(),
+    val translationFailed: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,6 +59,7 @@ class WordDetailViewModel(
     private val dictionary: DictionaryRepository,
     private val savedWords: SavedWordRepository,
     private val history: SearchHistoryRepository,
+    private val translator: Translator? = null,
 ) : ViewModel() {
 
     private val content = MutableStateFlow(WordDetailUiState(query = query))
@@ -83,7 +88,7 @@ class WordDetailViewModel(
     private fun load() {
         lookupJob?.cancel()
         lookupJob = viewModelScope.launch {
-            content.update { it.copy(lookup = LookupState.Loading) }
+            content.update { it.copy(lookup = LookupState.Loading, translations = emptyMap(), translationFailed = false) }
             val result = dictionary.lookup(query)
             val lookup = when (result) {
                 is LookupResult.Found -> {
@@ -96,6 +101,21 @@ class WordDetailViewModel(
             // Chỉ ghi khi từ điển trả Found (không ghi bản offline lấy từ Room), sau khi đã hiện kết quả.
             // Là việc phụ nên repository tự nuốt lỗi (architecture.md 4.2).
             if (result is LookupResult.Found) history.record(result.detail.text)
+            if (lookup is LookupState.Success) translate(lookup.detail)
+        }
+    }
+
+    /** Dịch từ rồi đến các định nghĩa; lỗi thì dừng, phần tiếng Anh vẫn dùng bình thường. */
+    private suspend fun translate(detail: WordDetail) {
+        val engine = translator ?: return
+        val texts = listOf(detail.text) + detail.meanings.flatMap { meaning -> meaning.definitions.map { it.text } }
+        for (text in texts.distinct()) {
+            val translated = engine.toVietnamese(text)
+            if (translated == null) {
+                content.update { it.copy(translationFailed = true) }
+                return
+            }
+            content.update { it.copy(translations = it.translations + (text to translated)) }
         }
     }
 

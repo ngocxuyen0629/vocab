@@ -2,20 +2,16 @@ package com.uit.vocabbuilder.ui.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,8 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -39,9 +34,10 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.uit.vocabbuilder.ui.common.screenEdges
+import com.uit.vocabbuilder.ui.common.softShadow
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 
-/** Thanh tab dưới: nền trắng, viền mảnh phía trên, tab đang chọn có màu chính và vạch nhỏ phía trên. */
+/** Thanh tab dưới: viên thuốc nổi, tab đang chọn có nền xanh nhạt. */
 @Composable
 fun BottomNavigationBar(
     navController: NavController,
@@ -49,16 +45,14 @@ fun BottomNavigationBar(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val lineColor = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .drawBehind {
-                drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
-            }
             .windowInsetsPadding(WindowInsets.screenEdges)
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .softShadow(CircleShape, 8.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape)
+            .padding(6.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -83,20 +77,15 @@ private fun NavItem(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val tint = if (selected) colors.primary else colors.onSurfaceVariant
+    val tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
     Column(
         modifier
+            .clip(CircleShape)
+            .background(if (selected) colors.primaryContainer else Color.Transparent)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
-            .padding(bottom = 10.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .width(28.dp)
-                .height(3.dp)
-                .background(if (selected) colors.primary else Color.Transparent, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)),
-        )
-        Spacer(Modifier.height(8.dp))
         // Icon chỉ mang tính trang trí, label bên dưới đã mô tả tab cho TalkBack.
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Text(

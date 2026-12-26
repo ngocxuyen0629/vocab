@@ -148,6 +148,8 @@ fun WordDetailScreenContent(
                     onSpeak = onSpeak,
                     onToggleSave = onToggleSave,
                     onToggleFavorite = onToggleFavorite,
+                    translations = state.translations,
+                    translationFailed = state.translationFailed,
                 )
             }
         }
@@ -213,13 +215,24 @@ private fun WordContent(
     onSpeak: (String) -> Unit,
     onToggleSave: () -> Unit,
     onToggleFavorite: () -> Unit,
+    translations: Map<String, String>,
+    translationFailed: Boolean,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { WordHero(detail, onSpeak) }
+        item { WordHero(detail, translations[detail.text], onSpeak) }
+        if (translationFailed) {
+            item {
+                Text(
+                    stringResource(R.string.detail_translation_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         item { SaveRow(detail, isSaved, isFavorite, saving, onToggleSave, onToggleFavorite) }
         if (detail.meanings.isEmpty()) {
             item {
@@ -230,13 +243,13 @@ private fun WordContent(
                 )
             }
         }
-        items(detail.meanings) { meaning -> MeaningCard(meaning) }
+        items(detail.meanings) { meaning -> MeaningCard(meaning, translations) }
     }
 }
 
 /** Thẻ trắng viền mảnh: từ, phiên âm và nút phát âm màu chính. */
 @Composable
-private fun WordHero(detail: WordDetail, onSpeak: (String) -> Unit) {
+private fun WordHero(detail: WordDetail, vietnamese: String?, onSpeak: (String) -> Unit) {
     val shape = MaterialTheme.shapes.large
     Row(
         Modifier
@@ -255,6 +268,9 @@ private fun WordHero(detail: WordDetail, onSpeak: (String) -> Unit) {
             )
             detail.phonetic?.let {
                 Text(it, style = PhoneticStyle, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            vietnamese?.let {
+                Text(it, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -325,7 +341,7 @@ private fun SaveRow(
 }
 
 @Composable
-private fun MeaningCard(meaning: Meaning) {
+private fun MeaningCard(meaning: Meaning, translations: Map<String, String>) {
     SoftCard(Modifier.fillMaxWidth()) {
         Pill(meaning.partOfSpeech ?: stringResource(R.string.detail_unknown_part_of_speech))
         meaning.definitions.forEachIndexed { i, def ->
@@ -342,6 +358,14 @@ private fun MeaningCard(meaning: Meaning) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.fillMaxWidth()) {
                     Text(def.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                    translations[def.text]?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     def.example?.let {
                         Text(
                             stringResource(R.string.detail_example, it),

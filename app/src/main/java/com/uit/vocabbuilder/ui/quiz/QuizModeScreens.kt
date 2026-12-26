@@ -2,6 +2,13 @@ package com.uit.vocabbuilder.ui.quiz
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
@@ -77,30 +83,50 @@ fun QuizModeScreen(onOpen: (QuizMode) -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            QuizMode.entries.forEach { mode ->
-                SoftCard(Modifier.fillMaxWidth(), onClick = { onOpen(mode) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(mode.icon, contentDescription = null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(mode.titleRes), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(mode.bodyRes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+            QuizMode.entries.forEachIndexed { index, mode ->
+                PathStop(mode, nodeOnLeft = index % 2 == 0, onClick = { onOpen(mode) })
             }
         }
+    }
+}
+
+/** Một chặng trên "đường học": nút tròn nổi và thẻ mô tả, đổi bên xen kẽ. */
+@Composable
+private fun PathStop(mode: QuizMode, nodeOnLeft: Boolean, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    val node: @Composable () -> Unit = {
+        Box(
+            Modifier
+                .size(width = 76.dp, height = 82.dp)
+                .background(lerp(primary, Color.Black, 0.3f), CircleShape)
+                .padding(bottom = 6.dp)
+                .background(primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(mode.icon, contentDescription = null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+    // Cả hàng là một nút để TalkBack đọc một lần.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (nodeOnLeft) node()
+        SoftCard(Modifier.weight(1f)) {
+            Text(stringResource(mode.titleRes), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(mode.bodyRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!nodeOnLeft) node()
     }
 }
 

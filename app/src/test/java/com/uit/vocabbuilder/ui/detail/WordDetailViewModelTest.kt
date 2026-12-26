@@ -1,5 +1,6 @@
 package com.uit.vocabbuilder.ui.detail
 
+import com.uit.vocabbuilder.domain.Translator
 import com.uit.vocabbuilder.domain.model.Definition
 import com.uit.vocabbuilder.domain.model.LookupError
 import com.uit.vocabbuilder.domain.model.LookupResult
@@ -48,6 +49,34 @@ class WordDetailViewModelTest {
     /** Giữ state "nóng" như khi màn hình đang hiển thị (state dùng WhileSubscribed). */
     private fun TestScope.subscribe(vm: WordDetailViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+    }
+
+    private fun translating(translate: (String) -> String?) = object : Translator {
+        override suspend fun toVietnamese(text: String) = translate(text)
+    }
+
+    @Test
+    fun `translates word and definitions to vietnamese`() = runTest(dispatcher) {
+        val vm = WordDetailViewModel(
+            "hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(),
+            translating { "vi: $it" },
+        )
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(mapOf("hello" to "vi: hello", "a greeting" to "vi: a greeting"), vm.state.value.translations)
+        assertFalse(vm.state.value.translationFailed)
+    }
+
+    @Test
+    fun `failed translation keeps english result`() = runTest(dispatcher) {
+        val vm = WordDetailViewModel(
+            "hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(),
+            translating { null },
+        )
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(LookupState.Success(hello), vm.state.value.lookup)
+        assertTrue(vm.state.value.translationFailed)
     }
 
     @Test
