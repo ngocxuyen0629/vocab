@@ -69,12 +69,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.settingsRepository.settings.collectAsStateWithLifecycle()
             val dark = settings.theme.isDark()
-            SideEffect { drawBehindSystemBars(dark) }
             VocabBuilderTheme(darkTheme = dark) {
                 // Màn Chào mừng hiện mỗi lần mở app; xoay màn hình thì không hiện lại.
                 // Mở từ widget thì vào thẳng từ cần xem.
                 var showWelcome by rememberSaveable { mutableStateOf(openWord == null) }
                 LaunchedEffect(openWord) { if (openWord != null) showWelcome = false }
+                SideEffect { drawBehindSystemBars(dark, showWelcome) }
                 // Xin quyền thông báo (Android 13+) một lần, sau khi qua màn Chào mừng.
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -149,11 +149,12 @@ class MainActivity : ComponentActivity() {
  * Vẽ tràn dưới thanh hệ thống ở mọi phiên bản Android (Android 15 bắt buộc như vậy), để bàn phím được báo
  * qua `WindowInsets.ime` thay vì đẩy cả cửa sổ lên.
  */
-private fun ComponentActivity.drawBehindSystemBars(dark: Boolean) = enableEdgeToEdge(
+private fun ComponentActivity.drawBehindSystemBars(dark: Boolean, welcome: Boolean = false) = enableEdgeToEdge(
     // Thanh đầu nhạt ở bản sáng, đậm ở bản tối: biểu tượng thanh trạng thái đổi theo.
-    statusBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark },
+    // Màn Chào mừng không đổi theo giao diện: trên là trời sáng, dưới là xanh rừng.
+    statusBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark && !welcome },
     // Nút điều hướng phải đọc được trên thanh tab trắng / tối của app.
-    navigationBarStyle = SystemBarStyle.auto(NavScrimLight, NavScrimDark) { dark },
+    navigationBarStyle = SystemBarStyle.auto(NavScrimLight, NavScrimDark) { dark || welcome },
 )
 
 // Chỉ dùng ở máy cũ không đổi được màu nút điều hướng (giống mặc định của enableEdgeToEdge).

@@ -9,7 +9,7 @@
     <string name="nav_quiz">Trắc nghiệm</string>
     <string name="nav_statistics">Thống kê</string>
 
-    <!-- Màn Chào mừng (lần đầu mở app) -->
+    <!-- Màn Chào mừng (mỗi lần mở app) -->
     <string name="welcome_headline">Tra từ. Lưu từ.\nNhớ thật lâu.</string>
     <string name="welcome_body">Học từ vựng tiếng Anh mỗi ngày với thẻ lật, trắc nghiệm và thống kê tiến bộ.</string>
     <string name="welcome_start">Bắt đầu học</string>

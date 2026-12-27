@@ -7,16 +7,14 @@ chỉ kiểm tra được trên máy thật: gọi API thật, âm thanh, xoay m
 
 1. Cài bản debug: `./gradlew installDebug` (hoặc Run trong Android Studio), máy có mạng.
 2. Nạp dữ liệu mẫu để các màn có sẵn số liệu (40 từ, 3 bài trắc nghiệm): xem `docs/demo-data.md` (PR #47).
-   Muốn demo cả màn Chào mừng thì xóa dữ liệu app trước (`adb shell pm clear com.uit.vocabbuilder`), mở app và
-   **để yên ở màn Chào mừng** trong lúc nạp; đừng đóng app cho tới khi demo xong bước 1. Sổ đã có từ thì lần mở
-   sau app vào thẳng Tra từ. Nếu lỡ đóng, làm lại từ bước xóa dữ liệu.
+   Màn Chào mừng hiện mỗi lần mở app: trước khi demo chỉ cần đóng hẳn app (vuốt khỏi Recents) rồi mở lại.
 3. Bật âm lượng media để nghe phát âm.
 
 ## Kịch bản demo (khoảng 5 phút)
 
 | # | Màn | Thao tác | Điểm cần nói |
 |---|-----|----------|--------------|
-| 1 | Chào mừng | Mở app lần đầu, bấm **Bắt đầu** | Chỉ hiện một lần; người đã có sổ từ thì bỏ qua |
+| 1 | Chào mừng | Mở app, bấm **Bắt đầu học** | Hiện mỗi lần mở; **Tiếp tục học** vào thẳng Sổ từ |
 | 2 | Tra từ | Gõ `pragmatic`, bấm tìm | Gọi Free Dictionary API qua Retrofit |
 | 3 | Chi tiết từ | Bấm loa, bấm **Lưu từ**, bấm tim | TextToSpeech; lưu vào Room; lần tra sau đọc được khi mất mạng |
 | 4 | Tra từ | Quay lại, xem **Tra gần đây** | Lịch sử tra, bấm để mở lại |

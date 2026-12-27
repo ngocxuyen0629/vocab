@@ -49,10 +49,10 @@ fun BottomNavigationBar(
         modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.screenEdges)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
             .softShadow(CircleShape, 8.dp)
             .background(MaterialTheme.colorScheme.surface, CircleShape)
-            .padding(6.dp)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -94,6 +94,7 @@ private fun NavItem(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
             fontSize = 11.sp,
+            letterSpacing = 0.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
