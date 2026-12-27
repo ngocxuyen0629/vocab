@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Khớp nền tối (InkDark trong Color.kt). -->
-    <color name="window_background">#0F1720</color>
-    <color name="widget_bg">#18222D</color>
-    <color name="widget_text">#E8EEF4</color>
-    <color name="widget_label">#A3B1BF</color>
+    <color name="window_background">#0F180C</color>
+    <color name="widget_bg">#1A2715</color>
+    <color name="widget_text">#EAF2E5</color>
+    <color name="widget_label">#AABAA1</color>
 </resources>

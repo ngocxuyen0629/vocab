@@ -16,7 +16,7 @@
 - **Thống kê**: số từ đã biết, tỉ lệ đúng, từ hay sai, lịch sử từng bài trắc nghiệm; **biểu đồ** từ mới theo tuần, tỉ lệ đúng theo ngày / tuần, số từ theo hộp ôn.
 - **Từ của ngày**, **chuỗi ngày học** và **nhắc học** hằng ngày (WorkManager, Android 13+ xin quyền thông báo).
 - **Cài đặt**: giọng đọc, giao diện sáng / tối / theo hệ thống, bật tắt và chọn giờ nhắc học.
-- **Màn chào mừng** ở lần mở đầu tiên.
+- **Màn chào mừng** mỗi lần mở app (mở từ widget thì vào thẳng từ cần xem).
 
 ## Công nghệ
 | Công nghệ | Mục đích |

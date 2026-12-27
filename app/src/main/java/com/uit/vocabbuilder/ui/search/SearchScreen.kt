@@ -58,7 +58,25 @@ import com.uit.vocabbuilder.R
 import com.uit.vocabbuilder.domain.model.SearchRecord
 import com.uit.vocabbuilder.ui.common.AppIcons
 import com.uit.vocabbuilder.ui.common.SoftCard
-import com.uit.vocabbuilder.ui.common.KitHeader
+import com.uit.vocabbuilder.ui.common.CircleIconButton
+import com.uit.vocabbuilder.ui.common.Pill
+import com.uit.vocabbuilder.ui.navigation.Screen
+import com.uit.vocabbuilder.ui.theme.Forest
+import com.uit.vocabbuilder.ui.theme.LocalBackgroundColor
+import com.uit.vocabbuilder.ui.theme.LocalHeaderColor
+import com.uit.vocabbuilder.ui.theme.Sky
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.common.SectionLabel
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
@@ -70,7 +88,7 @@ private val SUGGESTIONS = listOf("hello", "serendipity", "resilient", "ubiquitou
  * để màn này còn được mở lại từ danh sách đã lưu / lịch sử.
  */
 @Composable
-fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit, onOpenSettings: () -> Unit) {
+fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit, onOpenSettings: () -> Unit, onOpenTab: (String) -> Unit = {}) {
     val history by vm.history.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     val highlights by vm.highlights.collectAsStateWithLifecycle()
@@ -114,6 +132,7 @@ fun SearchScreen(vm: SearchViewModel, onOpenWord: (String) -> Unit, onOpenSettin
         onDeleteHistory = vm::delete,
         onClearHistory = vm::clear,
         onOpenSettings = onOpenSettings,
+        onOpenTab = onOpenTab,
     )
 }
 
@@ -132,31 +151,33 @@ fun SearchScreenContent(
     onDeleteHistory: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenTab: (String) -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize()) {
-    KitHeader(
-        title = stringResource(R.string.search_title),
-        subtitle = stringResource(R.string.search_subtitle),
-        actions = {
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Default.Settings, stringResource(R.string.settings_title), tint = Color.White)
-            }
-        },
-    )
+    // Nền trời chỉ ở phần trên; cả màn cuộn được để không chật khi xoay ngang.
     Column(
         Modifier
             .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(LocalHeaderColor.current, LocalBackgroundColor.current), endY = 900f))
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 24.dp)
+            .padding(top = 8.dp, bottom = 24.dp)
     ) {
+        HomeTopBar(highlights?.streakDays ?: 0, onOpenSettings)
+        Greeting()
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.search_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(bottom = 10.dp).semantics { heading() },
+        )
 
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            label = { Text(stringResource(R.string.search_hint)) },
+            placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -174,6 +195,12 @@ fun SearchScreenContent(
                 imeAction = ImeAction.Search,
             ),
             keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+            shape = RoundedCornerShape(50),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                errorContainerColor = MaterialTheme.colorScheme.surface,
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         if (query.isNotBlank() && suggestions.isNotEmpty()) {
@@ -183,11 +210,15 @@ fun SearchScreenContent(
         PillButton(stringResource(R.string.search_action), onClick = { onSearch(query) }, modifier = Modifier.fillMaxWidth())
 
         if (highlights != null) {
-            Spacer(Modifier.height(24.dp))
-            HighlightsRow(highlights, onOpenWordOfDay)
+            Spacer(Modifier.height(20.dp))
+            WordOfDayCard(highlights.wordOfDay, onOpenWordOfDay)
+            Spacer(Modifier.height(12.dp))
+            StreakCard(highlights.streakDays)
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
+        QuickPractice(onOpenTab)
+        Spacer(Modifier.height(24.dp))
         if (history.isNotEmpty()) {
             HistorySection(history, onOpenHistory, onDeleteHistory, onClearAll = { confirmClear = true })
             Spacer(Modifier.height(24.dp))
@@ -199,7 +230,6 @@ fun SearchScreenContent(
                 SuggestionChip(onClick = { onSearch(word) }, label = { Text(word) }, shape = RoundedCornerShape(50))
             }
         }
-    }
     }
 
     if (confirmClear) {
@@ -220,38 +250,136 @@ fun SearchScreenContent(
     }
 }
 
-/** Từ của ngày (bấm để tra) và chuỗi ngày học liên tiếp. */
+/** Hàng trên cùng: nút Cài đặt và số ngày học liên tiếp. */
 @Composable
-private fun HighlightsRow(highlights: HomeHighlights, onOpenWordOfDay: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        SoftCard(modifier = Modifier.weight(1.4f).fillMaxHeight(), onClick = onOpenWordOfDay) {
-            Text(
-                stringResource(R.string.home_word_of_day),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                highlights.wordOfDay,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+private fun HomeTopBar(streakDays: Int, onOpenSettings: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CircleIconButton(
+            Icons.Default.Settings,
+            stringResource(R.string.settings_title),
+            onOpenSettings,
+            size = 44.dp,
+            container = colors.surface,
+            tint = colors.onSurface,
+        )
+        Spacer(Modifier.weight(1f))
+        if (streakDays > 0) {
+            Pill(
+                stringResource(R.string.home_streak_days, streakDays),
+                container = colors.surface,
+                content = colors.onSurface,
             )
         }
-        SoftCard(modifier = Modifier.weight(1f).fillMaxHeight()) {
+    }
+}
+
+@Composable
+private fun Greeting() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.home_streak),
-                style = MaterialTheme.typography.labelMedium,
+                stringResource(R.string.home_greeting),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(R.string.home_greeting_body),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                if (highlights.streakDays > 0) {
-                    stringResource(R.string.home_streak_days, highlights.streakDays)
-                } else {
-                    stringResource(R.string.home_streak_none)
-                },
-                style = MaterialTheme.typography.titleMedium,
-            )
+        }
+        Image(painterResource(R.drawable.ic_mascot), contentDescription = null, Modifier.size(96.dp))
+    }
+}
+
+/** Thẻ xanh rừng: từ của ngày, bấm để tra. */
+@Composable
+private fun WordOfDayCard(word: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Forest)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(20.dp),
+    ) {
+        Text(
+            stringResource(R.string.home_word_of_day),
+            style = MaterialTheme.typography.labelLarge,
+            color = Color.White.copy(alpha = 0.75f),
+        )
+        Text(
+            word,
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.home_word_of_day_action),
+            style = MaterialTheme.typography.labelLarge,
+            color = Forest,
+            modifier = Modifier
+                .background(Sky, RoundedCornerShape(50))
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun StreakCard(days: Int) {
+    SoftCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🔥", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    stringResource(R.string.home_streak),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    if (days > 0) {
+                        stringResource(R.string.home_streak_count, days)
+                    } else {
+                        stringResource(R.string.home_streak_none)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+}
+
+/** Lối tắt sang các tab học. */
+@Composable
+private fun QuickPractice(onOpenTab: (String) -> Unit) {
+    SectionLabel(stringResource(R.string.home_quick_practice))
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+        listOf(Screen.Saved, Screen.Flashcard, Screen.Quiz).forEach { screen ->
+            SoftCard(
+                Modifier.weight(1f).fillMaxHeight(),
+                onClick = { onOpenTab(screen.route) },
+                contentPadding = 12.dp,
+            ) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(screen.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(screen.titleRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
     }
 }

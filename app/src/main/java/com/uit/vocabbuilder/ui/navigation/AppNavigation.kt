@@ -79,6 +79,7 @@ fun AppNavigation(
                     if (entry.isResumed()) navController.navigate(Routes.wordDetail(word))
                 },
                 onOpenSettings = { if (entry.isResumed()) navController.navigate(Routes.SETTINGS) },
+                onOpenTab = { route -> if (entry.isResumed()) navController.navigateToTab(route) },
             )
         }
         composable(Routes.SETTINGS) { entry ->

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1690D6</color>
+    <color name="ic_launcher_background">#2F7D16</color>
     <!-- Nền cửa sổ trước khi Compose vẽ (khớp LightBackground), tránh chớp trắng. -->
-    <color name="window_background">#F7F9FB</color>
+    <color name="window_background">#F2F8EA</color>
     <!-- Widget Từ của ngày -->
     <color name="widget_bg">#FFFFFF</color>
-    <color name="widget_text">#1D2733</color>
-    <color name="widget_label">#5F6B79</color>
+    <color name="widget_text">#152010</color>
+    <color name="widget_label">#55634F</color>
 </resources>

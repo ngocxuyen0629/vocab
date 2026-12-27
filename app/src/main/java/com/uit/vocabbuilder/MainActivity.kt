@@ -53,7 +53,6 @@ import com.uit.vocabbuilder.ui.navigation.Screen
 import com.uit.vocabbuilder.ui.navigation.navigateToTab
 import com.uit.vocabbuilder.ui.theme.VocabBuilderTheme
 import com.uit.vocabbuilder.ui.theme.isDark
-import com.uit.vocabbuilder.ui.welcome.WelcomePrefs
 import com.uit.vocabbuilder.ui.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
@@ -67,22 +66,20 @@ class MainActivity : ComponentActivity() {
         openWord = if (savedInstanceState == null) wordFrom(intent) else savedInstanceState.getString(KEY_OPEN_WORD)
         val app = application as VocabApp
         drawBehindSystemBars(app.settingsRepository.settings.value.theme == ThemeMode.DARK)
-        val welcome = WelcomePrefs(this)
         setContent {
             val settings by app.settingsRepository.settings.collectAsStateWithLifecycle()
             val dark = settings.theme.isDark()
-            SideEffect { drawBehindSystemBars(dark) }
             VocabBuilderTheme(darkTheme = dark) {
-                // null = đang kiểm tra (prefs + sổ từ, chạy nền); chỉ vẽ nền trong lúc chờ.
-                var showWelcome by rememberSaveable { mutableStateOf<Boolean?>(null) }
-                LaunchedEffect(Unit) {
-                    if (showWelcome == null) showWelcome = welcome.shouldShow(app.savedWordRepository)
-                }
+                // Màn Chào mừng hiện mỗi lần mở app; xoay màn hình thì không hiện lại.
+                // Mở từ widget thì vào thẳng từ cần xem.
+                var showWelcome by rememberSaveable { mutableStateOf(openWord == null) }
+                LaunchedEffect(openWord) { if (openWord != null) showWelcome = false }
+                SideEffect { drawBehindSystemBars(dark, showWelcome) }
                 // Xin quyền thông báo (Android 13+) một lần, sau khi qua màn Chào mừng.
                 val askNotifications =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 LaunchedEffect(showWelcome) {
-                    if (showWelcome == false && settings.reminderEnabled &&
+                    if (!showWelcome && settings.reminderEnabled &&
                         NotificationPermission.shouldAsk(this@MainActivity)
                     ) {
                         NotificationPermission.markAsked(this@MainActivity)
@@ -91,20 +88,16 @@ class MainActivity : ComponentActivity() {
                 }
                 // Tab mở ngay sau màn Chào mừng; null = tab mặc định (Tra từ).
                 var startTab by rememberSaveable { mutableStateOf<String?>(null) }
-                when (showWelcome) {
-                    null -> AppBackground(Modifier.fillMaxSize()) {}
-                    true -> WelcomeScreen(
-                        onStart = {
-                            welcome.markDone()
-                            showWelcome = false
-                        },
+                if (showWelcome) {
+                    WelcomeScreen(
+                        onStart = { showWelcome = false },
                         onContinue = {
-                            welcome.markDone()
                             startTab = Screen.Saved.route
                             showWelcome = false
                         },
                     )
-                    false -> MainContent(
+                } else {
+                    MainContent(
                         dictionaryRepository = { app.dictionaryRepository },
                         translationRepository = { app.translationRepository },
                         savedWordRepository = app.savedWordRepository,
@@ -156,11 +149,12 @@ class MainActivity : ComponentActivity() {
  * Vẽ tràn dưới thanh hệ thống ở mọi phiên bản Android (Android 15 bắt buộc như vậy), để bàn phím được báo
  * qua `WindowInsets.ime` thay vì đẩy cả cửa sổ lên.
  */
-private fun ComponentActivity.drawBehindSystemBars(dark: Boolean) = enableEdgeToEdge(
-    // Thanh đầu luôn xanh nên biểu tượng thanh trạng thái luôn trắng.
-    statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
+private fun ComponentActivity.drawBehindSystemBars(dark: Boolean, welcome: Boolean = false) = enableEdgeToEdge(
+    // Thanh đầu nhạt ở bản sáng, đậm ở bản tối: biểu tượng thanh trạng thái đổi theo.
+    // Màn Chào mừng không đổi theo giao diện: trên là trời sáng, dưới là xanh rừng.
+    statusBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark && !welcome },
     // Nút điều hướng phải đọc được trên thanh tab trắng / tối của app.
-    navigationBarStyle = SystemBarStyle.auto(NavScrimLight, NavScrimDark) { dark },
+    navigationBarStyle = SystemBarStyle.auto(NavScrimLight, NavScrimDark) { dark || welcome },
 )
 
 // Chỉ dùng ở máy cũ không đổi được màu nút điều hướng (giống mặc định của enableEdgeToEdge).
