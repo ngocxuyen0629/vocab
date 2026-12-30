@@ -25,6 +25,7 @@ import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.PhraseRepository
 import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
@@ -57,6 +58,7 @@ fun AppNavigation(
     savedWordRepository: SavedWordRepository,
     searchHistoryRepository: SearchHistoryRepository,
     suggestionRepository: WordSuggestionRepository,
+    phraseRepository: PhraseRepository,
     studyStreak: StudyStreak,
     quizRepository: QuizRepository,
     deckRepository: DeckRepository,
@@ -98,7 +100,7 @@ fun AppNavigation(
             WordDetailScreen(
                 vm = viewModel(factory = factory {
                     WordDetailViewModel(
-                        text, dictionaryRepository(), savedWordRepository, searchHistoryRepository, translationRepository(),
+                        text, dictionaryRepository(), savedWordRepository, searchHistoryRepository, translationRepository(), phraseRepository,
                     )
                 }),
                 speaker = speaker,

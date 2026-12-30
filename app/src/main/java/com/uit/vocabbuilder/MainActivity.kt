@@ -32,6 +32,7 @@ import com.uit.vocabbuilder.domain.Speaker
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.PhraseRepository
 import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
                         savedWordRepository = app.savedWordRepository,
                         searchHistoryRepository = app.searchHistoryRepository,
                         suggestionRepository = app.suggestionRepository,
+                        phraseRepository = app.phraseRepository,
                         studyStreak = app.studyStreak,
                         quizRepository = app.quizRepository,
                         deckRepository = app.deckRepository,
@@ -184,6 +186,7 @@ internal fun MainContent(
     onStartTabOpened: () -> Unit = {},
     openWord: String? = null,
     onWordOpened: () -> Unit = {},
+    phraseRepository: PhraseRepository = PhraseRepository.None,
 ) {
     val navController = rememberNavController()
     LaunchedEffect(Unit) {
@@ -223,6 +226,7 @@ internal fun MainContent(
                 savedWordRepository = savedWordRepository,
                 searchHistoryRepository = searchHistoryRepository,
                 suggestionRepository = suggestionRepository,
+                phraseRepository = phraseRepository,
                 studyStreak = studyStreak,
                 quizRepository = quizRepository,
                 deckRepository = deckRepository,

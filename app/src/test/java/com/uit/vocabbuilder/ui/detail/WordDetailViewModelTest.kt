@@ -8,6 +8,7 @@ import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.Word
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.PhraseRepository
 import com.uit.vocabbuilder.ui.FakeSavedWordRepository
 import com.uit.vocabbuilder.ui.FakeSearchHistoryRepository
 import com.uit.vocabbuilder.ui.FakeTranslationRepository
@@ -329,6 +330,41 @@ class WordDetailViewModelTest {
         vm.retryTranslation()
         advanceUntilIdle()
         assertTrue(translator.calls.isEmpty())
+    }
+
+    @Test
+    fun `phrases appear with their vietnamese meaning`() = runTest(dispatcher) {
+        val phrases = object : PhraseRepository {
+            override suspend fun phrases(word: String, partsOfSpeech: Set<String>) = listOf("$word there")
+        }
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), FakeTranslationRepository(), phrases)
+        subscribe(vm)
+        advanceUntilIdle()
+        assertEquals(listOf(Phrase("hello there", "xin chào")), vm.state.value.phrases)
+    }
+
+    @Test
+    fun `examples are translated once and failure can be retried`() = runTest(dispatcher) {
+        var online = false
+        val translator = FakeTranslationRepository(
+            sentence = { if (online) TranslationResult.Found("vi $it") else TranslationResult.Unavailable },
+        )
+        val vm = WordDetailViewModel("hello", FakeDictionary { LookupResult.Found(hello) }, FakeSavedWordRepository(), FakeSearchHistoryRepository(), translator)
+        subscribe(vm)
+        vm.translateExamples(listOf("a", "b"))
+        advanceUntilIdle()
+        assertTrue(vm.state.value.examplesFailed)
+        // Đang lỗi thì không gọi tiếp.
+        assertEquals(listOf("a"), translator.sentences)
+
+        online = true
+        vm.retryExamples()
+        advanceUntilIdle()
+        vm.translateExamples(listOf("a", "b"))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.examplesFailed)
+        assertEquals(mapOf("a" to "vi a", "b" to "vi b"), vm.state.value.examples)
+        assertEquals(listOf("a", "a", "b"), translator.sentences)
     }
 }
 
