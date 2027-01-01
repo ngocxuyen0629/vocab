@@ -24,20 +24,56 @@ class TranslationRepositoryImpl(
         val result = logger.guard<TranslationResult>("Không dịch được '$key'", TranslationResult.Unavailable) {
             interpret(api.translate(key), key)
         }
-        if (result != TranslationResult.Unavailable) {
-            synchronized(memo) {
-                memo[key] = result
-                if (memo.size > MEMO_LIMIT) memo.remove(memo.keys.first())
-            }
-        }
+        if (result != TranslationResult.Unavailable) remember(key, result)
         return result
     }
 
+    override suspend fun sentenceToVietnamese(sentence: String): TranslationResult {
+        val text = sentence.trim()
+        if (text.isEmpty() || text.toByteArray().size > MAX_QUERY_BYTES) return TranslationResult.NoTranslation
+        synchronized(memo) { memo[text] }?.let { return it }
+
+        val result = logger.guard<TranslationResult>("Không dịch được câu ví dụ", TranslationResult.Unavailable) {
+            interpretSentence(api.translate(text), text)
+        }
+        if (result != TranslationResult.Unavailable) remember(text, result)
+        return result
+    }
+
+    private fun interpretSentence(dto: TranslationDto, sentence: String): TranslationResult {
+        if (!dto.isUsable()) return TranslationResult.Unavailable
+        // Bộ nhớ dịch hay chen câu "na ná" lạc đề: chỉ nhận mục của đúng câu này.
+        val raw = if (dto.matches.isNullOrEmpty()) {
+            dto.responseData?.translatedText
+        } else {
+            dto.matches
+                .filter { letters(decodeHtml(it.segment.orEmpty())) == letters(sentence) }
+                .maxByOrNull { it.match.number() }
+                ?.translation
+        }
+        val translated = Normalizer.normalize(decodeHtml(raw.orEmpty()), Normalizer.Form.NFC)
+            .replace(Regex("<[^>]*>"), "").trim()
+        return if (translated.none { it.isLetter() } || letters(translated) == letters(sentence)) {
+            TranslationResult.NoTranslation
+        } else {
+            TranslationResult.Found(translated)
+        }
+    }
+
+    /** Trạng thái lỗi hoặc hết hạn ngạch thì không dùng được phản hồi. */
+    private fun TranslationDto.isUsable(): Boolean {
+        val status = responseStatus?.let { runCatching { it.asString.trim().toInt() }.getOrNull() }
+        if (status != null && status != 200) return false
+        return !responseData?.translatedText.orEmpty().startsWith("MYMEMORY WARNING", ignoreCase = true)
+    }
+
+    private fun remember(key: String, result: TranslationResult) = synchronized(memo) {
+        memo[key] = result
+        if (memo.size > MEMO_LIMIT) memo.remove(memo.keys.first())
+    }
+
     private fun interpret(dto: TranslationDto, key: String): TranslationResult {
-        val status = dto.responseStatus?.let { runCatching { it.asString.trim().toInt() }.getOrNull() }
-        if (status != null && status != 200) return TranslationResult.Unavailable
-        val quotaHit = dto.responseData?.translatedText.orEmpty().startsWith("MYMEMORY WARNING", ignoreCase = true)
-        if (quotaHit) return TranslationResult.Unavailable
+        if (!dto.isUsable()) return TranslationResult.Unavailable
 
         // `responseData` chỉ là ứng viên đứng đầu và hay là mẩu câu lạc đề ("serendipity" -> "Quán "Tình cờ"..."):
         // chọn lại trong `matches`. Một từ nhiều nghĩa ("bank": "góc lượn" / "Ngân hàng") có nhiều mục ngang điểm
@@ -91,7 +127,9 @@ class TranslationRepositoryImpl(
         this?.let { runCatching { it.asString.trim().toDouble() }.getOrNull() } ?: 0.0
 
     private companion object {
-        const val MEMO_LIMIT = 100
+        const val MEMO_LIMIT = 300
+        /** Giới hạn độ dài `q` của MyMemory. */
+        const val MAX_QUERY_BYTES = 500
         const val MAX_MEANINGS = 3
         const val EDGE_PUNCTUATION_CHARS = ".,;:!?…\"'“”‘’-–—"
         val EDGE_PUNCTUATION = EDGE_PUNCTUATION_CHARS.toSet()

@@ -8,6 +8,7 @@ import com.uit.vocabbuilder.domain.model.SaveResult
 import com.uit.vocabbuilder.domain.model.TranslationResult
 import com.uit.vocabbuilder.domain.model.WordDetail
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.PhraseRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
 import com.uit.vocabbuilder.domain.repository.SearchHistoryRepository
 import com.uit.vocabbuilder.domain.repository.TranslationRepository
@@ -51,6 +52,9 @@ sealed interface DetailMessage {
     data class FavoriteFailed(override val word: String) : DetailMessage
 }
 
+/** Cụm thường dùng; [vietnamese] null khi chưa (hoặc không) dịch được. */
+data class Phrase(val text: String, val vietnamese: String? = null)
+
 data class WordDetailUiState(
     val query: String,
     val lookup: LookupState = LookupState.Loading,
@@ -60,6 +64,11 @@ data class WordDetailUiState(
     val isFavorite: Boolean = false,
     val saving: Boolean = false,
     val message: DetailMessage? = null,
+    val phrases: List<Phrase> = emptyList(),
+    /** Câu ví dụ tiếng Anh -> bản dịch; câu chưa có trong đây thì chỉ hiện tiếng Anh. */
+    val examples: Map<String, String> = emptyMap(),
+    /** Dịch câu ví dụ bị lỗi (mất mạng, hết hạn ngạch); cho thử lại. */
+    val examplesFailed: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,6 +78,7 @@ class WordDetailViewModel(
     private val savedWords: SavedWordRepository,
     private val history: SearchHistoryRepository,
     private val translator: TranslationRepository,
+    private val phraseSource: PhraseRepository = PhraseRepository.None,
 ) : ViewModel() {
 
     private val content = MutableStateFlow(WordDetailUiState(query = query))
@@ -88,6 +98,12 @@ class WordDetailViewModel(
 
     private var lookupJob: Job? = null
     private var translationJob: Job? = null
+    private var phraseJob: Job? = null
+    private var exampleJob: Job? = null
+
+    /** Câu ví dụ đang chờ dịch, và câu đã biết là không dịch được. */
+    private val exampleQueue = LinkedHashSet<String>()
+    private val untranslatable = mutableSetOf<String>()
 
     init {
         load()
@@ -98,6 +114,7 @@ class WordDetailViewModel(
     private fun load() {
         lookupJob?.cancel()
         translationJob?.cancel()
+        phraseJob?.cancel()
         lookupJob = viewModelScope.launch {
             content.update { it.copy(lookup = LookupState.Loading) }
             val result = dictionary.lookup(query)
@@ -110,6 +127,7 @@ class WordDetailViewModel(
             }
             content.update { it.copy(lookup = lookup) }
             if (lookup is LookupState.Success) translate(lookup.detail.text)
+            if (result is LookupResult.Found) loadPhrases(result.detail)
             // Chỉ ghi khi từ điển trả Found (không ghi bản offline lấy từ Room), sau khi đã hiện kết quả.
             // Là việc phụ nên repository tự nuốt lỗi (architecture.md 4.2).
             if (result is LookupResult.Found) history.record(result.detail.text)
@@ -126,6 +144,56 @@ class WordDetailViewModel(
                 TranslationResult.NoTranslation -> TranslationState.None
             }
             content.update { it.copy(translation = translation) }
+        }
+    }
+
+    /** Hiện cụm tiếng Anh ngay, rồi điền nghĩa tiếng Việt dần từng cụm. */
+    private fun loadPhrases(detail: WordDetail) {
+        phraseJob?.cancel()
+        phraseJob = viewModelScope.launch {
+            val parts = detail.meanings.mapNotNull { it.partOfSpeech?.lowercase() }.toSet()
+            val found = phraseSource.phrases(detail.text, parts)
+            content.update { it.copy(phrases = found.map(::Phrase)) }
+            for (text in found) {
+                when (val r = translator.toVietnamese(text)) {
+                    is TranslationResult.Found -> content.update { state ->
+                        state.copy(phrases = state.phrases.map { if (it.text == text) it.copy(vietnamese = r.text) else it })
+                    }
+                    // Mất mạng / hết hạn ngạch: dừng, không gọi tiếp cho các cụm còn lại.
+                    TranslationResult.Unavailable -> break
+                    TranslationResult.NoTranslation -> Unit
+                }
+            }
+        }
+    }
+
+    /** Màn hình gọi với các câu ví dụ đang hiện, để không tốn hạn ngạch cho câu người dùng chưa mở. */
+    fun translateExamples(sentences: List<String>) {
+        exampleQueue += sentences.filterNot { it in content.value.examples || it in untranslatable }
+        drainExamples()
+    }
+
+    fun retryExamples() {
+        content.update { it.copy(examplesFailed = false) }
+        drainExamples()
+    }
+
+    /** Dịch lần lượt từng câu trong hàng đợi; lỗi thì dừng và giữ lại hàng đợi để thử lại. */
+    private fun drainExamples() {
+        if (exampleJob?.isActive == true || content.value.examplesFailed) return
+        exampleJob = viewModelScope.launch {
+            while (true) {
+                val sentence = exampleQueue.firstOrNull() ?: break
+                when (val r = translator.sentenceToVietnamese(sentence)) {
+                    is TranslationResult.Found -> content.update { it.copy(examples = it.examples + (sentence to r.text)) }
+                    TranslationResult.NoTranslation -> untranslatable += sentence
+                    TranslationResult.Unavailable -> {
+                        content.update { it.copy(examplesFailed = true) }
+                        break
+                    }
+                }
+                exampleQueue -= sentence
+            }
         }
     }
 

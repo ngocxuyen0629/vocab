@@ -36,19 +36,27 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -67,6 +75,7 @@ import com.uit.vocabbuilder.ui.common.PillButton
 import com.uit.vocabbuilder.ui.common.KitHeader
 import com.uit.vocabbuilder.ui.common.MessageState
 import com.uit.vocabbuilder.ui.common.Pill
+import com.uit.vocabbuilder.ui.common.SectionLabel
 import com.uit.vocabbuilder.ui.common.SoftCard
 import com.uit.vocabbuilder.ui.common.softShadow
 import com.uit.vocabbuilder.ui.theme.PhoneticStyle
@@ -98,6 +107,8 @@ fun WordDetailScreen(
         onSpeak = speaker::speak,
         onToggleSave = vm::toggleSave,
         onToggleFavorite = vm::toggleFavorite,
+        onTranslateExamples = vm::translateExamples,
+        onRetryExamples = vm::retryExamples,
     )
 }
 
@@ -120,6 +131,8 @@ fun WordDetailScreenContent(
     onToggleSave: () -> Unit,
     onToggleFavorite: () -> Unit = {},
     onRetryTranslation: () -> Unit = {},
+    onTranslateExamples: (List<String>) -> Unit = {},
+    onRetryExamples: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     // Scaffold ngoài (MainActivity) đã lo inset hệ thống.
@@ -145,10 +158,9 @@ fun WordDetailScreenContent(
                 is LookupState.Error -> ErrorState(state.query, lookup.error, onRetry, onBack)
                 is LookupState.Success -> WordContent(
                     detail = lookup.detail,
-                    translation = state.translation,
-                    isSaved = state.isSaved,
-                    isFavorite = state.isFavorite,
-                    saving = state.saving,
+                    state = state,
+                    onTranslateExamples = onTranslateExamples,
+                    onRetryExamples = onRetryExamples,
                     onSpeak = onSpeak,
                     onToggleSave = onToggleSave,
                     onToggleFavorite = onToggleFavorite,
@@ -212,10 +224,9 @@ private fun ErrorState(query: String, error: LookupError, onRetry: () -> Unit, o
 @Composable
 private fun WordContent(
     detail: WordDetail,
-    translation: TranslationState,
-    isSaved: Boolean,
-    isFavorite: Boolean,
-    saving: Boolean,
+    state: WordDetailUiState,
+    onTranslateExamples: (List<String>) -> Unit,
+    onRetryExamples: () -> Unit,
     onSpeak: (String) -> Unit,
     onToggleSave: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -226,8 +237,8 @@ private fun WordContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { WordHero(detail, translation, onSpeak, onRetryTranslation) }
-        item { SaveRow(detail, isSaved, isFavorite, saving, onToggleSave, onToggleFavorite) }
+        item { WordHero(detail, state.translation, onSpeak, onRetryTranslation) }
+        item { SaveRow(detail, state.isSaved, state.isFavorite, state.saving, onToggleSave, onToggleFavorite) }
         if (detail.meanings.isEmpty()) {
             item {
                 Text(
@@ -237,7 +248,15 @@ private fun WordContent(
                 )
             }
         }
-        items(detail.meanings) { meaning -> MeaningCard(meaning) }
+        items(detail.meanings) { meaning ->
+            MeaningCard(detail.text, meaning, state.examples, onTranslateExamples, onSpeak)
+        }
+        if (state.examplesFailed) {
+            item { RetryLine(stringResource(R.string.detail_examples_failed), onRetryExamples) }
+        }
+        if (state.phrases.isNotEmpty()) {
+            item { PhraseCard(detail.text, state.phrases, onSpeak) }
+        }
     }
 }
 
@@ -308,17 +327,26 @@ private fun TranslationLine(translation: TranslationState, onRetry: () -> Unit) 
             )
         }
         TranslationState.None -> Unit
-        TranslationState.Unavailable -> Text(
+        TranslationState.Unavailable -> RetryLine(
             stringResource(R.string.detail_translation_failed),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onRetry)
-                .wrapContentHeight(Alignment.CenterVertically),
+            onRetry,
+            Modifier.padding(top = 4.dp),
         )
     }
+}
+
+/** Dòng báo lỗi dịch, bấm để thử lại. */
+@Composable
+private fun RetryLine(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onRetry)
+            .wrapContentHeight(Alignment.CenterVertically),
+    )
 }
 
 @Composable
@@ -375,12 +403,38 @@ private fun SaveRow(
     }
 }
 
+/** Số định nghĩa hiện sẵn mỗi từ loại; phần còn lại bấm mới mở. */
+private const val COLLAPSED_DEFINITIONS = 3
+
 @Composable
-private fun MeaningCard(meaning: Meaning) {
+private fun MeaningCard(
+    word: String,
+    meaning: Meaning,
+    translations: Map<String, String>,
+    onTranslateExamples: (List<String>) -> Unit,
+    onSpeak: (String) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val visible = if (expanded) meaning.definitions else meaning.definitions.take(COLLAPSED_DEFINITIONS)
+    val examples = visible.mapNotNull { it.example }
+    LaunchedEffect(examples) {
+        if (examples.isNotEmpty()) onTranslateExamples(examples)
+    }
+
     SoftCard(Modifier.fillMaxWidth()) {
-        Pill(meaning.partOfSpeech ?: stringResource(R.string.detail_unknown_part_of_speech))
-        meaning.definitions.forEachIndexed { i, def ->
-            Row(Modifier.padding(top = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Pill(meaning.partOfSpeech ?: stringResource(R.string.detail_unknown_part_of_speech))
+            partOfSpeechRes(meaning.partOfSpeech)?.let {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(it),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        visible.forEachIndexed { i, def ->
+            Row(Modifier.padding(top = 14.dp)) {
                 Box(
                     Modifier
                         .padding(top = 1.dp)
@@ -393,19 +447,119 @@ private fun MeaningCard(meaning: Meaning) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.fillMaxWidth()) {
                     Text(def.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                    def.example?.let {
-                        Text(
-                            stringResource(R.string.detail_example, it),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
+                    def.example?.let { ExampleBlock(word, it, translations[it], onSpeak) }
                 }
             }
         }
+        if (meaning.definitions.size > COLLAPSED_DEFINITIONS) {
+            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.padding(top = 4.dp)) {
+                Text(
+                    if (expanded) {
+                        stringResource(R.string.detail_show_less)
+                    } else {
+                        stringResource(R.string.detail_show_more, meaning.definitions.size - COLLAPSED_DEFINITIONS)
+                    },
+                )
+            }
+        }
     }
+}
+
+/** Câu ví dụ có vạch màu bên trái, tô nổi từ đang tra, nghĩa tiếng Việt ngay bên dưới. */
+@Composable
+private fun ExampleBlock(word: String, example: String, vietnamese: String?, onSpeak: (String) -> Unit) {
+    val bar = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .drawBehind { drawRect(bar, size = Size(3.dp.toPx(), size.height)) }
+            .padding(start = 12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(highlighted(example, word), style = MaterialTheme.typography.bodyLarge)
+            vietnamese?.let { VietnameseText(it) }
+        }
+        CircleIconButton(
+            icon = AppIcons.VolumeUp,
+            contentDescription = stringResource(R.string.detail_speak_example, example),
+            onClick = { onSpeak(example) },
+            size = 34.dp,
+            iconSize = 18.dp,
+            container = MaterialTheme.colorScheme.primaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+@Composable
+private fun PhraseCard(word: String, phrases: List<Phrase>, onSpeak: (String) -> Unit) {
+    SoftCard(Modifier.fillMaxWidth()) {
+        SectionLabel(stringResource(R.string.detail_phrases))
+        phrases.forEach { phrase ->
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(highlighted(phrase.text, word), style = MaterialTheme.typography.titleMedium)
+                    phrase.vietnamese?.let { VietnameseText(it) }
+                }
+                CircleIconButton(
+                    icon = AppIcons.VolumeUp,
+                    contentDescription = stringResource(R.string.detail_speak, phrase.text),
+                    onClick = { onSpeak(phrase.text) },
+                    size = 34.dp,
+                    iconSize = 18.dp,
+                    container = MaterialTheme.colorScheme.primaryContainer,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.detail_translation_auto),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun VietnameseText(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+/** Tô nền và in đậm từ đang tra trong [text]. */
+@Composable
+private fun highlighted(text: String, word: String): AnnotatedString {
+    val style = SpanStyle(
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        background = MaterialTheme.colorScheme.primaryContainer,
+        fontWeight = FontWeight.ExtraBold,
+    )
+    return buildAnnotatedString {
+        append(text)
+        headwordRanges(text, word).forEach { addStyle(style, it.first, it.last + 1) }
+    }
+}
+
+@StringRes
+private fun partOfSpeechRes(partOfSpeech: String?): Int? = when (partOfSpeech?.lowercase()) {
+    "noun" -> R.string.pos_noun
+    "verb" -> R.string.pos_verb
+    "adjective" -> R.string.pos_adjective
+    "adverb" -> R.string.pos_adverb
+    "pronoun" -> R.string.pos_pronoun
+    "preposition" -> R.string.pos_preposition
+    "conjunction" -> R.string.pos_conjunction
+    "interjection", "exclamation" -> R.string.pos_interjection
+    else -> null
 }
 
 private val previewDetail = WordDetail(

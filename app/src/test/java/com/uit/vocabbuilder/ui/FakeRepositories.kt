@@ -180,12 +180,19 @@ class FakeSearchHistoryRepository(initial: List<SearchRecord> = emptyList()) : S
 
 /** Bản giả của [TranslationRepository]; [block] quyết định kết quả cho từng lần gọi. */
 class FakeTranslationRepository(
+    private val sentence: suspend (String) -> TranslationResult = { TranslationResult.Found("câu dịch") },
     private val block: suspend (String) -> TranslationResult = { TranslationResult.Found("xin chào") },
 ) : TranslationRepository {
     val calls = mutableListOf<String>()
     override suspend fun toVietnamese(word: String): TranslationResult {
         calls += word
         return block(word)
+    }
+
+    val sentences = mutableListOf<String>()
+    override suspend fun sentenceToVietnamese(sentence: String): TranslationResult {
+        sentences += sentence
+        return this.sentence(sentence)
     }
 }
 

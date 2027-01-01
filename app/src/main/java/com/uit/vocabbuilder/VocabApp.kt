@@ -3,12 +3,14 @@ package com.uit.vocabbuilder
 import android.app.Application
 import com.uit.vocabbuilder.data.local.database.AppDatabase
 import com.uit.vocabbuilder.data.remote.api.DictionaryApi
+import com.uit.vocabbuilder.data.remote.api.PhraseApi
 import com.uit.vocabbuilder.data.remote.api.TranslationApi
 import com.uit.vocabbuilder.data.remote.api.SuggestionApi
 import com.uit.vocabbuilder.data.repository.BackupRepositoryImpl
 import com.uit.vocabbuilder.data.repository.CachedDictionaryRepository
 import com.uit.vocabbuilder.data.repository.DeckRepositoryImpl
 import com.uit.vocabbuilder.data.repository.DictionaryRepositoryImpl
+import com.uit.vocabbuilder.data.repository.PhraseRepositoryImpl
 import com.uit.vocabbuilder.data.repository.PrefsSettingsRepository
 import com.uit.vocabbuilder.data.repository.PrefsStudyStreak
 import com.uit.vocabbuilder.data.repository.ProgressRepositoryImpl
@@ -21,6 +23,7 @@ import com.uit.vocabbuilder.data.repository.WordSuggestionRepositoryImpl
 import com.uit.vocabbuilder.domain.backup.BackupRepository
 import com.uit.vocabbuilder.domain.repository.DeckRepository
 import com.uit.vocabbuilder.domain.repository.DictionaryRepository
+import com.uit.vocabbuilder.domain.repository.PhraseRepository
 import com.uit.vocabbuilder.domain.repository.ProgressRepository
 import com.uit.vocabbuilder.domain.repository.QuizRepository
 import com.uit.vocabbuilder.domain.repository.SavedWordRepository
@@ -88,6 +91,10 @@ class VocabApp : Application() {
 
     lateinit var dictionaryRepository: DictionaryRepository
         private set
+
+    val phraseRepository: PhraseRepository by lazy {
+        PhraseRepositoryImpl(retrofit(SuggestionApi.BASE_URL).create(PhraseApi::class.java))
+    }
 
     val translationRepository: TranslationRepository by lazy {
         TranslationRepositoryImpl(retrofit(TranslationApi.BASE_URL).create(TranslationApi::class.java))
